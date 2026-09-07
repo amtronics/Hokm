@@ -59,6 +59,6 @@ test('ack recovery reconciles a leave that completed before its delayed acknowle
   await page.getByRole('button', { name: 'Leave room', exact: true }).click();
   await delay.waitUntilDelayed();
 
-  await expect(page.getByText('Create a private four-player room or join friends with their six-character code.')).toBeVisible();
+  await expect(page.getByText('Public tables appear in the browser. Private rooms stay available by code only.')).toBeVisible();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('hokm.credentials'))).toBeNull();
 });
