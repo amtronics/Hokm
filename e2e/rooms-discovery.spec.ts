@@ -14,13 +14,46 @@ async function createPublicTable(page: Page, name: string): Promise<string> {
 async function joinPublicTable(page: Page, name: string, code: string): Promise<void> {
   await page.goto('/');
   await page.getByRole('textbox', { name: 'Your name', exact: true }).fill(name);
-  await expect(page.getByRole('button', { name: new RegExp(`Join public table ${code}`) })).toBeVisible();
-  await page.getByRole('button', { name: new RegExp(`Join public table ${code}`) }).click();
+  const row = publicTableRow(page, code);
+  await expect(row).toBeVisible();
+  await row.getByRole('button', { name: new RegExp(`Join public table ${code}`) }).click();
   await expect(page.getByRole('heading', { name: 'Choose a seat', exact: true })).toBeVisible();
 }
 
-function publicTableCode(page: Page, code: string) {
-  return page.getByText(`Room ${code}`, { exact: true });
+function publicTableRow(page: Page, code: string) {
+  return page.locator('.public-table').filter({ has: page.getByText(`Room ${code}`, { exact: true }) });
+}
+
+async function pauseOutgoingJoin(page: Page) {
+  const queuedJoins: Array<() => void> = [];
+  let routed = false;
+  await page.routeWebSocket('**/socket.io/**', (client) => {
+    const server = client.connectToServer();
+    routed = true;
+    client.onMessage((message) => {
+      const packet = typeof message === 'string' ? message : message.toString();
+      if (/^42\d*\["join",/.test(packet)) {
+        queuedJoins.push(() => server.send(message));
+      } else {
+        server.send(message);
+      }
+    });
+  });
+  return {
+    waitUntilRouted: () => expect.poll(() => routed).toBe(true),
+    waitUntilQueued: () => expect.poll(() => queuedJoins.length).toBe(1),
+    release: async () => {
+      expect(queuedJoins).toHaveLength(1);
+      queuedJoins.shift()!();
+    },
+  };
+}
+
+async function expectUsableTargets(locator: ReturnType<Page['locator']>) {
+  expect(await locator.evaluateAll((elements) => elements.every((element) => {
+    const rect = element.getBoundingClientRect();
+    return rect.width >= 44 && rect.height >= 44;
+  }))).toBe(true);
 }
 
 test('visitors discover a public table while private tables stay unlisted but accept invite links', async ({ browser }, testInfo) => {
@@ -45,8 +78,8 @@ test('visitors discover a public table while private tables stay unlisted but ac
     const privateCode = (await privateHost.getByRole('heading', { name: /^Room / }).innerText()).replace('Room ', '');
 
     await visitor.goto('/');
-    await expect(publicTableCode(visitor, publicCode)).toBeVisible();
-    await expect(publicTableCode(visitor, privateCode)).toHaveCount(0);
+    await expect(publicTableRow(visitor, publicCode)).toBeVisible();
+    await expect(publicTableRow(visitor, privateCode)).toHaveCount(0);
     await visitor.getByRole('textbox', { name: 'Your name', exact: true }).fill('Visitor');
     await visitor.getByRole('button', { name: new RegExp(`Join public table ${publicCode}`) }).click();
     await expect(visitor.getByRole('heading', { name: 'Choose a seat', exact: true })).toBeVisible();
@@ -62,6 +95,37 @@ test('visitors discover a public table while private tables stay unlisted but ac
   }
 });
 
+test('keyboard users select private visibility, create a room and join it by code', async ({ browser }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', 'This keyboard entry flow runs once in desktop Chromium.');
+  const hostContext = await independentContext(browser, testInfo);
+  const guestContext = await independentContext(browser, testInfo);
+  try {
+    const host = await hostContext.newPage();
+    const guest = await guestContext.newPage();
+    await host.goto('/');
+    await host.getByRole('textbox', { name: 'Your name', exact: true }).focus();
+    await host.keyboard.type('Keyboard Host');
+    await host.getByRole('radio', { name: 'Private', exact: true }).focus();
+    await host.keyboard.press('Space');
+    await expect(host.getByRole('radio', { name: 'Private', exact: true })).toBeChecked();
+    await host.getByRole('button', { name: 'Create room', exact: true }).focus();
+    await host.keyboard.press('Enter');
+    const code = (await host.getByRole('heading', { name: /^Room / }).innerText()).replace('Room ', '');
+
+    await guest.goto('/');
+    await guest.getByRole('textbox', { name: 'Your name', exact: true }).focus();
+    await guest.keyboard.type('Keyboard Guest');
+    await guest.getByRole('textbox', { name: 'Room code', exact: true }).focus();
+    await guest.keyboard.type(code);
+    await guest.getByRole('button', { name: 'Join room', exact: true }).focus();
+    await guest.keyboard.press('Enter');
+    await expect(guest.getByText('Private room', { exact: true })).toBeVisible();
+    await expect(guest.getByRole('heading', { name: `Room ${code}`, exact: true })).toBeVisible();
+  } finally {
+    await Promise.all([hostContext.close(), guestContext.close()]);
+  }
+});
+
 test('only one visitor claims the final public seat and full tables leave discovery', async ({ browser }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'This capacity race runs once in desktop Chromium.');
   const hostContext = await independentContext(browser, testInfo);
@@ -74,26 +138,33 @@ test('only one visitor claims the final public seat and full tables leave discov
     const code = await createPublicTable(host, 'Capacity Host');
 
     await watcher.goto('/');
-    await expect(publicTableCode(watcher, code)).toBeVisible();
+    const watcherRow = publicTableRow(watcher, code);
+    await expect(watcherRow).toBeVisible();
     await joinPublicTable(firstGuest, 'First guest', code);
     await joinPublicTable(secondGuest, 'Second guest', code);
-    await expect(watcher.getByText('3 of 4 seats', { exact: true })).toBeVisible();
+    await expect(watcherRow.getByText('3 of 4 seats', { exact: true })).toBeVisible();
+
+    const [firstJoinBoundary, secondJoinBoundary] = await Promise.all([
+      pauseOutgoingJoin(firstContender),
+      pauseOutgoingJoin(secondContender),
+    ]);
 
     await Promise.all([
       firstContender.goto('/'),
       secondContender.goto('/'),
     ]);
+    await Promise.all([firstJoinBoundary.waitUntilRouted(), secondJoinBoundary.waitUntilRouted()]);
     await Promise.all([
       firstContender.getByRole('textbox', { name: 'Your name', exact: true }).fill('First contender'),
       secondContender.getByRole('textbox', { name: 'Your name', exact: true }).fill('Second contender'),
     ]);
     const finalSeatButtons = [firstContender, secondContender].map((page) =>
-      page.getByRole('button', { name: new RegExp(`Join public table ${code}`) }),
+      publicTableRow(page, code).getByRole('button', { name: new RegExp(`Join public table ${code}`) }),
     );
     await Promise.all(finalSeatButtons.map((button) => expect(button).toBeVisible()));
-    const finalSeatHandles = await Promise.all(finalSeatButtons.map((button) => button.elementHandle()));
-    for (const button of finalSeatHandles) expect(button).not.toBeNull();
-    await Promise.all(finalSeatHandles.map((button) => button!.click({ force: true, noWaitAfter: true })));
+    await Promise.all(finalSeatButtons.map((button) => button.click()));
+    await Promise.all([firstJoinBoundary.waitUntilQueued(), secondJoinBoundary.waitUntilQueued()]);
+    await Promise.all([firstJoinBoundary.release(), secondJoinBoundary.release()]);
 
     const contenderSeats = [firstContender, secondContender].map((page) =>
       page.getByRole('heading', { name: 'Choose a seat', exact: true }),
@@ -108,7 +179,7 @@ test('only one visitor claims the final public seat and full tables leave discov
     await expect(winner.getByRole('heading', { name: 'Choose a seat', exact: true })).toBeVisible();
     await expect(loser.getByRole('heading', { name: 'Hokm', exact: true })).toBeVisible();
     await expect(loser.locator('.notice--error')).toContainText(/full/i);
-    await expect(publicTableCode(watcher, code)).toHaveCount(0);
+    await expect(watcherRow).toHaveCount(0);
   } finally {
     await Promise.all([hostContext.close(), ...guestContexts.map((context) => context.close())]);
   }
@@ -126,14 +197,19 @@ test('discovery reports a reconnecting public guest until that guest restores th
     const code = await createPublicTable(host, 'Reconnect Host');
 
     await watcher.goto('/');
-    await expect(publicTableCode(watcher, code)).toBeVisible();
+    const watcherRow = publicTableRow(watcher, code);
+    await expect(watcherRow).toBeVisible();
     await joinPublicTable(guest, 'Reconnect Guest', code);
-    await expect(watcher.getByText('2 of 4 seats', { exact: true })).toBeVisible();
+    await expect(watcherRow.getByText('2 of 4 seats', { exact: true })).toBeVisible();
+    const originalGuestSeat = await guest.getByRole('button', { name: /Reconnect Guest, your seat/ }).getAttribute('aria-label');
+    expect(originalGuestSeat).not.toBeNull();
 
     const credentials = await guest.evaluate(() => sessionStorage.getItem('hokm.credentials'));
     expect(credentials).not.toBeNull();
     await guest.close();
-    await expect(watcher.getByText('1 reconnecting', { exact: true })).toBeVisible();
+    await expect(watcherRow).toBeVisible();
+    await expect(watcherRow.getByText('2 of 4 seats', { exact: true })).toBeVisible();
+    await expect(watcherRow.getByText('1 reconnecting', { exact: true })).toBeVisible();
 
     const restoredGuest = await guestContext.newPage();
     // sessionStorage belongs to a top-level page, so restore this same guest session before App mounts.
@@ -142,7 +218,11 @@ test('discovery reports a reconnecting public guest until that guest restores th
     }, credentials!);
     await restoredGuest.goto('/');
     await expect(restoredGuest.getByRole('heading', { name: 'Choose a seat', exact: true })).toBeVisible();
-    await expect(watcher.getByText('1 reconnecting', { exact: true })).toHaveCount(0);
+    await expect(restoredGuest.getByRole('heading', { name: `Room ${code}`, exact: true })).toBeVisible();
+    await expect(restoredGuest.getByRole('button', { name: originalGuestSeat! })).toBeDisabled();
+    await expect(watcherRow).toBeVisible();
+    await expect(watcherRow.getByText('2 of 4 seats', { exact: true })).toBeVisible();
+    await expect(watcherRow.getByText('1 reconnecting', { exact: true })).toHaveCount(0);
   } finally {
     await Promise.all([hostContext.close(), guestContext.close(), watcherContext.close()]);
   }
@@ -153,15 +233,20 @@ test('public-table controls fit the 360px mobile layout', async ({ browser, page
   const hostContext = await independentContext(browser, testInfo);
   try {
     const host = await hostContext.newPage();
-    await createPublicTable(host, 'Mobile Host');
+    const code = await createPublicTable(host, 'Mobile Host');
 
     await page.goto('/');
-    await expect(page.locator('.public-table button')).toHaveCount(1);
+    const row = publicTableRow(page, code);
+    const entryControls = page.locator('.entry-forms input:not([type="radio"]), .entry-forms form > button');
+    await expect(entryControls).toHaveCount(4);
+    await expect(row).toBeVisible();
+    await expect(row.getByRole('button', { name: new RegExp(`Join public table ${code}`) })).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    expect(await page.locator('.public-table button').evaluateAll((buttons) => buttons.every((button) => {
-      const rect = button.getBoundingClientRect();
-      return rect.width >= 44 && rect.height >= 44;
-    }))).toBe(true);
+    await expectUsableTargets(entryControls);
+    await expectUsableTargets(row.getByRole('button', { name: new RegExp(`Join public table ${code}`) }));
+    await page.getByRole('textbox', { name: 'Your name', exact: true }).fill('Mobile visitor');
+    await row.getByRole('button', { name: new RegExp(`Join public table ${code}`) }).click();
+    await expect(page.getByRole('heading', { name: 'Choose a seat', exact: true })).toBeVisible();
   } finally {
     await hostContext.close();
   }
