@@ -45,24 +45,24 @@ describe('Mixed human and bot rooms', () => {
     expect(() => s.act({ type: 'start', withBots: true })).toThrow(/connected/i);
     expect(s.view().players).toHaveLength(2);
   });
-  it('ends a mixed match on leave and removes bots, retaining a human host', () => {
+  it('continues a mixed match on leave, retaining a human host', () => {
     const s = setup(2); s.ready(); s.act({ type: 'start', withBots: true });
     s.manager.leave('s0');
     const state = s.view('s1');
-    expect(state.game).toBeNull();
-    expect(state.players).toHaveLength(1);
-    expect(state.players[0].kind).toBe('human');
+    expect(state.game).not.toBeNull();
+    expect(state.players).toHaveLength(4);
+    expect(state.players.filter(p=>p.kind==='bot')).toHaveLength(3);
     expect(state.hostId).toBe(state.selfId);
-    expect(state.endedReason).toMatch(/left/i);
+    expect(state.endedReason).toBeNull();
   });
-  it('preserves reconnect grace and clears bots when the missing human expires', () => {
+  it('preserves reconnect grace and replaces the missing human on expiry', () => {
     const s = setup(2); s.ready(); s.act({ type: 'start', withBots: true });
     s.manager.disconnect('s1');
     expect(s.view().pausedUntil).toBe(121000);
     s.setNow(121000); s.manager.expire();
-    expect(s.view().game).toBeNull();
-    expect(s.view().players).toHaveLength(1);
-    expect(s.view().endedReason).toMatch(/disconnect/i);
+    expect(s.view().game).not.toBeNull();
+    expect(s.view().players.filter(p=>p.kind==='bot')).toHaveLength(3);
+    expect(s.view().pausedUntil).toBeNull();
   });
   it('deletes the room when its last human leaves', () => {
     const s = setup(); s.ready(); s.act({ type: 'start', withBots: true });

@@ -8,7 +8,7 @@ import { firstHakem, roomCode, Sessions, shuffledDeck, type Session } from './se
 const GRACE_MS = 120_000;
 interface MemberBase { id: string; name: string; seat: Seat; ready: boolean; disconnectedAt: number | null; seen: Set<string> }
 type HumanMember = MemberBase & { kind: 'human'; session: Session };
-type Member = HumanMember | (MemberBase & { kind: 'bot'; session: null });
+type Member = HumanMember | (MemberBase & { kind: 'bot'; session: null; replacedPlayerName?: string });
 const isHuman = (member: Member): member is HumanMember => member.kind === 'human';
 interface Room { code: string; revision: number; hostId: string; players: Member[]; game: GameState | null; endedReason: string | null }
 interface Options { now?: () => number; deck?: () => Card[]; hakem?: () => Seat }
@@ -58,11 +58,10 @@ export class RoomManager {
   const room=this.rooms.get(session.code);
   const player=room?.players.filter(isHuman).find(p=>p.session===session);
   if(!room || !player || (player.disconnectedAt!==null && this.now()>=player.disconnectedAt+GRACE_MS)) throw new Error('Session expired. Please join again.');
-  // A different missing player's deadline also ends the match; do not resume stale game state.
-  const deadline=this.deadline(room);
-  if(deadline!==null && this.now()>=deadline) throw new Error('The disconnected match has expired. Please join again.');
   const replacedSocketId=this.sessions.bind(session,socketId);
-  player.disconnectedAt=null;room.revision++;
+  player.disconnectedAt=null;
+  if(!room.hostId) room.hostId=player.id;
+  room.revision++;
   return {...this.entry(room,player),replacedSocketId};
  }
  command(socketId:string,input:unknown):RoomView {
@@ -137,14 +136,14 @@ export class RoomManager {
  }
  leave(socketId:string):void {
   const {room,player}=this.member(socketId);
-  this.remove(room,player,'A player left. The match ended without additional points.');
+  this.remove(room,player);
  }
  expire():string[] {
   const changed:string[]=[];
   for(const room of this.rooms.values()) {
    const expired=room.players.filter(isHuman).filter(p=>p.disconnectedAt!==null && this.now()>=p.disconnectedAt+GRACE_MS);
    if(!expired.length) continue;
-   for(const player of expired) this.remove(room,player,'A player was disconnected for two minutes. The match ended without additional points.');
+   for(const player of expired) this.remove(room,player);
    changed.push(room.code);
   }
   return changed;
@@ -166,13 +165,24 @@ export class RoomManager {
   const deadlines=room.players.filter(p=>p.disconnectedAt!==null).map(p=>p.disconnectedAt!+GRACE_MS);
   return deadlines.length ? Math.min(...deadlines) : null;
  }
- private remove(room:Room,player:HumanMember,reason:string) {
-  if(room.game) {room.game=null;room.endedReason=reason;}
-  this.sessions.revoke(player.session);room.players=room.players.filter(isHuman).filter(p=>p!==player);
-  room.players.forEach(p=>{p.ready=false;});
-  if(room.hostId===player.id) room.hostId=(room.players.find(p=>p.session?.socketId) ?? room.players[0])?.id ?? '';
+ private remove(room:Room,player:HumanMember) {
+  this.sessions.revoke(player.session);
+  if(room.game) {
+   // Cards, teams and the current turn belong to the seat, not its controller.
+   room.players=room.players.map(p=>p===player ? {
+    id:randomUUID(),kind:'bot',session:null,name:'Bot '+(player.seat+1),seat:player.seat,
+    ready:true,disconnectedAt:null,seen:new Set<string>(),replacedPlayerName:player.name,
+   } : p);
+  } else {
+   room.players=room.players.filter(p=>p!==player);
+   room.players.forEach(p=>{p.ready=false;});
+  }
+  if(room.hostId===player.id || !room.hostId) {
+   // If only reservations remain, the first returning human becomes host.
+   room.hostId=room.players.find(p=>isHuman(p) && p.session.socketId)?.id ?? '';
+  }
   room.revision++;
-  if(!room.players.length) this.rooms.delete(room.code);
+  if(!room.players.some(isHuman)) this.rooms.delete(room.code);
  }
  private entry(room:Room,player:HumanMember) {
   return {credentials:{code:room.code,token:player.session.token},state:this.view(room,player)};
@@ -181,7 +191,7 @@ export class RoomManager {
   const game=room.game;
   const publicGame=game ? (()=>{const {hands,deck,...visible}=game;return {...visible,hand:hands[player.seat],legalCardIds:legalCards(game,player.seat).map(c=>c.id)};})() : null;
   return structuredClone({code:room.code,revision:room.revision,selfId:player.id,selfSeat:player.seat,hostId:room.hostId,
-   players:room.players.map(p=>({id:p.id,name:p.name,seat:p.seat,kind:p.kind,connected:p.kind==='bot' || !!p.session.socketId,ready:p.ready,cardCount:game?.hands[p.seat].length ?? 0})),
+   players:room.players.map(p=>({id:p.id,name:p.name,seat:p.seat,kind:p.kind,...(p.kind==='bot' && p.replacedPlayerName!==undefined ? {replacedPlayerName:p.replacedPlayerName} : {}),connected:p.kind==='bot' || !!p.session.socketId,ready:p.ready,cardCount:game?.hands[p.seat].length ?? 0})),
    game:publicGame,pausedUntil:this.deadline(room),endedReason:room.endedReason});
  }
 }

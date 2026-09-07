@@ -48,7 +48,7 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
   const takingTurns = !blocked && (game.phase === 'playing' || game.phase === 'trump');
   const yourTurn = takingTurns && game.turn === state.selfSeat;
   const leave = () => {
-    if (!activeGame || typeof window === 'undefined' || window.confirm('Leaving now will end the match for everyone. Leave room?')) {
+    if (!activeGame || typeof window === 'undefined' || window.confirm('A bot will take over your seat. You cannot rejoin this match. Leave room?')) {
       onLeave();
     }
   };
@@ -66,7 +66,8 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
       {state.pausedUntil !== null && (
         <section className="notice" role="status">
           <strong>Game paused while a player reconnects.</strong>
-          <span> Deadline: {new Date(state.pausedUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.</span>
+          <span> A bot takes over each missing seat when its reconnect window expires. Play resumes when all reconnect windows are resolved.</span>
+          <span> Next deadline: {new Date(state.pausedUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.</span>
         </section>
       )}
       {state.endedReason && <p className="notice notice--error" role="alert">{state.endedReason}</p>}

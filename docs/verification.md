@@ -101,3 +101,29 @@ node node_modules/@playwright/test/cli.js test --project=desktop-chromium --proj
 docker build -f Dockerfile.browser-tests -t hokm-browser-tests .
 docker run --rm --ipc=host hokm-browser-tests
 ~~~
+
+
+## Milestone 3 bot takeover verification (7 September 2026)
+
+- Final unit/socket suite: 97/97 passed across 12 files. Coverage includes immediate Leave and deadline takeover, exact state/private-hand preservation, replacement Hakem actions, legal moves for the inherited current turn, revoked credentials, stale revisions, staggered deadlines, timely reconnect before the sweep, host transfer, reserved-human room retention and empty-room cleanup.
+- Scheduler tests finish matches after both host Leave and host expiry, return to the lobby with only unready humans, and verify revision changes cancel obsolete moves and final expiry clears timers.
+- TypeScript checking, Vite client build and esbuild server bundle passed. The client was rebuilt after the badge wrapping fix; final TypeScript checking passed after test additions.
+- New desktop Chromium takeover flow: host leaves, the remaining human completes a full match, rematches and starts again (passed, 26.1s).
+- New desktop Chromium real-time expiry flow: closed the host page, observed the actual 120-second reconnect pause and automatic takeover, rejected the former credentials on a new page, then completed a trick. Passed in approximately two minutes, using the normal server expiry sweep with no clock override. Includes 360px overflow and private-hand continuity checks where fully dealt.
+- Final Chromium regression selection: 5/5 passed (22.8s), covering delayed Create/Leave acknowledgements, bot reload/trick and responsive controls, four-human swap/deal/reload/trick, and replacement badge containment for a 24-character unbroken name.
+- Independent read-only review found a long replacement-name overflow. A new browser test reproduced the badge extending left to -55px; max-width and wrapping fixed it. The same test passed afterward, and its 360px screenshot was visually inspected. No additional lifecycle/privacy/host/timer findings were reported.
+- Initial lifecycle tests observed six failures against the old match-ending behavior; the new rendering check also failed before implementation. Existing departure assertions were updated to the accepted continuation policy.
+- No fresh Firefox, WebKit, physical-device or public-hosting checks for this milestone. The full four-human browser match was not rerun; its prior graphical-interface pass is recorded above. New takeover full-match browser and both takeover full-match scheduler paths passed.
+
+Commands (installed tools invoked directly):
+
+~~~sh
+node node_modules/vitest/vitest.mjs run
+node node_modules/typescript/bin/tsc --noEmit
+node node_modules/vite/bin/vite.js build
+node node_modules/esbuild/bin/esbuild server/index.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/server/index.js
+node node_modules/@playwright/test/cli.js test e2e/takeover.spec.ts --project=desktop-chromium --workers=1 --trace=off --output=test-results-takeover
+node node_modules/@playwright/test/cli.js test --project=desktop-chromium --workers=1 --grep='replacement label|narrow screen|swap partners|ack recovery' --trace=off --output=test-results-takeover-regression
+~~~
+
+The first takeover command initially ran the two lifecycle tests; the later regression selection ran the subsequently added long-name test. Together all three new takeover browser tests passed.

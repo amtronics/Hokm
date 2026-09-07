@@ -21,6 +21,7 @@ export function PlayerSeat({ player, selfSeat, hakem, isTurn, cardCount }: Playe
         {!isSelf && cardCount > 0 && <span className="card-back" aria-hidden="true" />}
         {cardCount} cards
       </span>
+      {player.kind === 'bot' && player.replacedPlayerName !== undefined && <span className="player-tag">Replaced {player.replacedPlayerName}</span>}
       {player.seat === hakem && <span className="player-tag">Hakem</span>}
       {!player.connected ? <span className="player-tag">Disconnected</span> : isTurn && <span className="player-tag player-tag--turn">{isSelf ? 'Your turn' : 'Playing'}</span>}
     </div>

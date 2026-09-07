@@ -200,6 +200,16 @@ describe('graphical table', () => {
     expect(html).not.toContain('Your turn');
   });
 
+  it('explains a takeover while preserving a remaining reconnect pause', () => {
+    const state = playing();
+    state.players[1] = { ...state.players[1], kind: 'bot', replacedPlayerName: 'Departed friend' };
+    state.pausedUntil = Date.now() + 120000;
+    const html = render(state);
+    expect(html).toContain('Replaced Departed friend');
+    expect(html).toContain('A bot takes over each missing seat when its reconnect window expires');
+    expect(html).toMatch(/data-card-id="spades-14"[^>]*disabled/);
+  });
+
   it('does not mark a player as taking a turn after the hand ends', () => {
     const state = playing();
     state.game = { ...state.game!, phase: 'handEnd', handWinner: 0, handPoints: 1 };

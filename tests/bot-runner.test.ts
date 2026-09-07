@@ -76,3 +76,58 @@ describe('Server bot execution', () => {
   expect(vi.getTimerCount()).toBe(0);s.runner.close();
  });
 });
+
+
+it.each(['leave', 'expiry'] as const)('completes a match after host %s and cleans replacement bots on rematch', reason => {
+ vi.useFakeTimers();
+ const manager = new RoomManager({ deck: createDeck, hakem: () => 0 });
+ const host = manager.create('host', 'Host'); const code = host.credentials.code;
+ manager.join('guest', 'Guest', code);
+ const view = (socket = 'guest') => manager.views(code).find(v => v.socketId === socket)!.state;
+ const act = (socket: string, action: object) => manager.command(socket, { ...action, revision: view(socket).revision, requestId: randomUUID() });
+ act('host', { type: 'ready', ready: true }); act('guest', { type: 'ready', ready: true }); act('host', { type: 'start', withBots: true });
+ const runner = new BotRunner(manager, () => {}, 100);
+ try {
+  if (reason === 'leave') manager.leave('host');
+  else { manager.disconnect('host'); vi.advanceTimersByTime(120000); manager.expire(); }
+  expect(view().hostId).toBe(view().selfId);
+  runner.update(code); runner.update(code);
+  const revision = view().revision;
+  vi.advanceTimersByTime(99); expect(view().revision).toBe(revision);
+  vi.advanceTimersByTime(1); expect(view().revision).toBe(revision + 1);
+  let steps = 0;
+  while (view().game?.phase !== 'matchEnd' && steps++ < 1200) {
+   const state = view(); const game = state.game!;
+   if (game.phase === 'handEnd') act('guest', { type: 'next' });
+   else if (game.turn === state.selfSeat) act('guest', chooseBotAction({ selfSeat: state.selfSeat, game })!);
+   else vi.advanceTimersByTime(100);
+   runner.update(code);
+  }
+  expect(view().game?.phase).toBe('matchEnd');
+  expect(steps).toBeLessThan(1200);
+  act('guest', { type: 'rematch' }); runner.update(code);
+  expect(view().game).toBeNull(); expect(view().players).toHaveLength(1);
+  expect(view().players[0].ready).toBe(false); expect(vi.getTimerCount()).toBe(0);
+ } finally { runner.close(); }
+});
+
+it('cancels a pending move across takeover revisions and clears timers when the last reserved human expires', () => {
+ vi.useFakeTimers();
+ const manager = new RoomManager({ deck: createDeck, hakem: () => 2 });
+ const host = manager.create('host', 'Host'); const code = host.credentials.code;
+ manager.join('guest', 'Guest', code);
+ const view = (socket = 'guest') => manager.views(code).find(v => v.socketId === socket)!.state;
+ const act = (socket: string, action: object) => manager.command(socket, { ...action, revision: view(socket).revision, requestId: randomUUID() });
+ act('host', { type: 'ready', ready: true }); act('guest', { type: 'ready', ready: true }); act('host', { type: 'start', withBots: true });
+ const runner = new BotRunner(manager, () => {}, 100);
+ try {
+  runner.update(code); vi.advanceTimersByTime(50);
+  manager.leave('host'); runner.update(code);
+  const revision = view().revision;
+  vi.advanceTimersByTime(50); expect(view().revision).toBe(revision);
+  vi.advanceTimersByTime(50); expect(view().revision).toBe(revision + 1);
+  manager.disconnect('guest'); runner.update(code);
+  vi.advanceTimersByTime(120000); manager.expire(); runner.update(code);
+  expect(manager.botTurn(code)).toBeNull(); expect(vi.getTimerCount()).toBe(0);
+ } finally { runner.close(); }
+});

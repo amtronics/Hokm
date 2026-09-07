@@ -64,7 +64,7 @@ h2 { margin-bottom: .65rem; font-size: 1.05rem; font-weight: 650; }
 .player-team, .player-count { color: #d8e4d9; font-size: .7rem; }
 .player-count { display: inline-flex; align-items: center; gap: .4rem; }
 .card-back { display: inline-block; width: 13px; height: 18px; border: 1px solid #f4e9c3; border-radius: 2px; background: repeating-linear-gradient(45deg, #a78c52 0 2px, #294f42 2px 4px); box-shadow: 2px 0 #98b7a5; }
-.player-tag { padding: .02rem .4rem; border-radius: 4px; background: #0e352bb0; color: #f2e4be; font-size: .65rem; }
+.player-tag { max-width: 100%; overflow-wrap: anywhere; padding: .02rem .4rem; border-radius: 4px; background: #0e352bb0; color: #f2e4be; font-size: .65rem; }
 .player-tag--turn { background: var(--gold); color: #183f31; font-weight: 750; }
 .current-trick { grid-area: 2 / 2; min-width: 0; width: 100%; display: grid; place-items: center; }
 .table-empty { display: grid; gap: .3rem; text-align: center; margin: 0; color: #e0e8d9; font-size: .77rem; }

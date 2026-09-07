@@ -14,6 +14,8 @@ export interface GameState {
   handWinner: Team | null; handPoints: number; winner: Team | null;
 }
 export interface PlayerView {
+  /** Present only for a bot that inherited a departed human seat. */
+  replacedPlayerName?: string;
   id: string; name: string; seat: Seat; kind: 'human' | 'bot'; connected: boolean; ready: boolean; cardCount: number;
 }
 export interface GameView extends Omit<GameState, 'hands' | 'deck'> { hand: Card[]; legalCardIds: string[] }

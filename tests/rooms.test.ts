@@ -85,12 +85,12 @@ describe('Private multiplayer rooms',()=>{
   s.setNow(60000);s.manager.disconnect('s2');expect(s.view().pausedUntil).toBe(121000);
   s.manager.resume('s1new',s.players[1].credentials);expect(s.view().pausedUntil).toBe(180000);
  });
- it('expires at the deadline, ends without awarding points, frees missing seats, and invalidates tokens',()=>{
+ it('expires at the deadline, keeps scores, replaces the seat, and invalidates tokens',()=>{
   const s=setup();s.start();s.manager.disconnect('s1');s.setNow(121000);s.manager.expire();
-  expect(s.view().game).toBeNull();expect(s.view().endedReason).toMatch(/disconnect/i);
-  expect(s.view().players).toHaveLength(3);
+  expect(s.view().game?.scores).toEqual([0,0]);expect(s.view().endedReason).toBeNull();
+  expect(s.view().players).toHaveLength(4);
   expect(()=>s.manager.resume('back',s.players[1].credentials)).toThrow();
-  expect(s.manager.join('replacement','New',s.players[0].credentials.code).state.selfSeat).toBe(1);
+  expect(()=>s.manager.join('replacement','New',s.players[0].credentials.code)).toThrow(/started/i);
  });
  it('rejects resume after deadline even before scheduled cleanup',()=>{
   const s=setup();s.start();s.manager.disconnect('s1');s.setNow(121001);
@@ -102,9 +102,9 @@ describe('Private multiplayer rooms',()=>{
   expect(()=>s.manager.command('s0',{type:'ready',ready:true,requestId:randomUUID(),revision:result.state.revision})).toThrow();
   s.manager.disconnect('s0');expect(s.view('new').players.find(p=>p.id===result.state.selfId)?.connected).toBe(true);
  });
- it('explicit leave ends a running game, revokes the token and transfers host',()=>{
+ it('explicit leave preserves a running game, revokes the token and transfers host',()=>{
   const s=setup();s.start();s.manager.leave('s0');
-  const state=s.view('s1');expect(state.game).toBeNull();expect(state.endedReason).toMatch(/left/i);
+  const state=s.view('s1');expect(state.game).not.toBeNull();expect(state.endedReason).toBeNull();
   expect(state.hostId).toBe(state.selfId);
   expect(()=>s.manager.resume('back',s.players[0].credentials)).toThrow();
  });

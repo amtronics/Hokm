@@ -23,9 +23,11 @@ Green borders mark playable cards. The hand wraps into rows on phones so every c
 ## Connection behavior
 Reloading the same tab within two minutes restores its private seat and hand. Credentials stay in sessionStorage for that tab; keep that tab open. Another tab restoring the same credentials takes over the seat and disables the old connection. Storage-blocked browsers can play but cannot reliably recover after a reload.
 
-When someone disconnects during a match, play pauses for up to 120 seconds after the server detects the disconnect. If they do not return, the match is discarded without awarding additional points; remaining players return to the lobby and missing seats become available. An explicit Leave ends the current match immediately. In the lobby a disconnected seat is reserved for 120 seconds. If the host leaves or expires, hosting passes to a remaining player.
+When someone disconnects during a match, play pauses for 120 seconds after the server detects the disconnect. Returning before their deadline restores the same private seat and hand. At the deadline their credentials expire, and the server replaces them with a bot on its next one-second cleanup sweep. An explicit Leave replaces them immediately. The bot inherits the same seat, team and remaining cards; trump, turn, trick history and scores stay intact. The table identifies whom the bot replaced.
 
-Rooms live only in server memory. Restarting/deploying the server ends every room; players receive an explanation and can create or join a new room. A running match cannot accept replacement players. Bots fill empty seats only when starting a match; automatic replacement remains a future milestone.
+With multiple disconnects, each player keeps their own deadline and play stays paused until every reservation resolves. Once replaced, a player cannot reclaim the seat or join that match as a new human. In the lobby, disconnected seats are still reserved for 120 seconds and become empty on expiry; bots are not inserted. If the host leaves or expires, hosting passes to a connected human. When only disconnected humans remain after host departure, the first returning human becomes host. Reserved humans keep the room alive until they return, leave or expire; after the last human is gone the room and bot timers are removed.
+
+Rooms live only in server memory. Restarting/deploying the server ends every room; players receive an explanation and can create or join a new room. A running match cannot accept new humans. Bots fill empty seats at the start and inherit departed human seats during a match.
 
 ## Verify
 ```sh
@@ -73,4 +75,4 @@ The tactical policy won 82.3% of hands against the previous lowest-legal-card bo
 
 Moves are spaced by 600ms by default. Server integrations can configure the delay through createHokmServer({ botDelayMs }); it is not a client-controlled setting. Bots pause whenever a human is reconnecting. The human host still chooses Next hand and Play again.
 
-Returning to the lobby removes all bots and resets human readiness. Leaving or disconnecting for two minutes still ends the match; bots do not take over departing humans. Rooms containing no remaining humans are removed. Milestone 3 vacancy/replacement policies remain separate work.
+Returning to the lobby removes all bots, including takeover bots, and resets human readiness. The remaining human host still advances hands and chooses Play again. Departures after the match has finished preserve the result until the remaining host returns to the lobby. Mid-match human admission, reclaiming bot seats and public hosting remain separate future work.

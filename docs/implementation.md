@@ -13,7 +13,7 @@ The shared types and validated protocol define the client/server contract. RoomM
 3. Plain responsive room, seat, ready, trump, card play, next-hand and rematch controls.
 4. Four-session browser tests, delayed-response regressions, documentation, production packaging and container verification.
 
-## Accepted behavior
+## Original milestone 1 accepted behavior
 Complete matches and rematches; private hands; server-enforced legal moves; duplicate/stale command rejection; 120-second disconnect pause followed by match termination without extra points; keyboard/touch controls at 360px; tested build and multiplayer flow.
 
 See [rules](rules.md) for scoring and Hakem rotation, [verification](verification.md) for evidence and remaining release checks, and [README](../README.md) for running and deploying.
@@ -46,5 +46,17 @@ The table shows team-labelled points/tricks, trump, turn status, public opponent
 
 Regression coverage includes all four seat perspectives, graphical public-play placement, action blocking, keyboard play, responsive sizing and existing room/recovery/match flows. See verification.md for actual results and remaining checks.
 
+## Milestone 3: bot takeover after departure
+
+This supersedes the match-ending departure policy recorded for earlier milestones. Explicit Leave replaces a human immediately during a match. Disconnect retains the existing 120-second paused reservation; expiry replaces that human on the next one-second sweep. Every outstanding reservation must resolve before play continues. Timely resume is checked against that player's own deadline, even if another player's deadline is waiting for the sweep.
+
+RoomManager replaces membership with a fresh bot id and revokes the departed session, retaining the exact GameState. Seat-based hands, teams, trump, turn, public history and scoring need no rule changes. Replacement bots receive only their private projection and use the existing validated bot command path. PlayerView optionally includes replacedPlayerName so the table can explain takeover without exposing private cards or credentials. The Leave confirmation and reconnect notice describe the new behavior.
+
+Host departure selects a connected human. If only disconnected reservations remain, hostId is temporarily empty and the first eligible resume becomes host. Disconnection alone does not transfer hosting. Rooms survive while any human membership remains, including reservations; removing the final human deletes the room. Existing publication after Leave and expiry calls BotRunner.update, cancelling obsolete timers and scheduling from the current revision. No transport events, timing controls, dependencies or bot policy changes were added.
+
+Lobby departures still free seats and reset readiness without adding bots. At handEnd/matchEnd, takeover preserves scores/results and the remaining host can advance or rematch. Rematch removes every bot and its replacement label. New humans cannot join, and old credentials cannot reclaim a seat during the match.
+
+See docs/superpowers/plans/2026-09-07-bot-takeover.md for scope and checks, and verification.md for recorded results.
+
 ## Next milestone
-Explicit vacancy/replacement policies: whether and when bots inherit departed human seats, and whether new humans may take over during matches. No automatic replacement is included in milestone 2. Public hosting and persistent room recovery also need separate decisions.
+Mid-match human admission or reclaim policies, public hosting and persistent room recovery remain separate decisions.
