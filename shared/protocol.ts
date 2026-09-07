@@ -1,0 +1,25 @@
+import { z } from 'zod';
+import type { RoomView } from './types';
+const envelope = { requestId: z.string().uuid(), revision: z.number().int().nonnegative() };
+export const commandSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('ready'), ready: z.boolean(), ...envelope }).strict(),
+  z.object({ type: z.literal('seat'), seat: z.number().int().min(0).max(3), ...envelope }).strict(),
+  z.object({ type: z.literal('start'), withBots: z.boolean().optional(), ...envelope }).strict(),
+  z.object({ type: z.literal('trump'), suit: z.enum(['clubs','diamonds','hearts','spades']), ...envelope }).strict(),
+  z.object({ type: z.literal('play'), cardId: z.string().min(1).max(24), ...envelope }).strict(),
+  z.object({ type: z.literal('next'), ...envelope }).strict(),
+  z.object({ type: z.literal('rematch'), ...envelope }).strict(),
+]);
+export type Command = z.infer<typeof commandSchema>;
+export type Action = Command extends infer C ? C extends Command ? Omit<C, 'requestId' | 'revision'> : never : never;
+export const enterSchema = z.object({ name: z.string().trim().min(1).max(24), code: z.string().regex(/^[A-Z2-9]{6}$/).optional() }).strict();
+export interface Credentials { code: string; token: string }
+export type Reply = { ok: true; credentials?: Credentials; state?: RoomView } | { ok: false; error: string };
+export interface ServerEvents { state: (state: RoomView) => void; replaced: () => void }
+export interface ClientEvents {
+  create: (input: { name: string }, ack: (reply: Reply) => void) => void;
+  join: (input: { name: string; code: string }, ack: (reply: Reply) => void) => void;
+  resume: (input: Credentials, ack: (reply: Reply) => void) => void;
+  command: (input: Command, ack: (reply: Reply) => void) => void;
+  leave: (ack: (reply: Reply) => void) => void;
+}

@@ -1,0 +1,80 @@
+# MVP verification
+
+Verified on 7 September 2026 (local development session).
+
+## Automated checks
+- `pnpm test`: 37/37 passed across rules (12), rooms (13), live sockets (4), and frontend rendering (8).
+- `pnpm build`: TypeScript checking, Vite client build, and bundled Node server all passed on Windows and in the Linux production image.
+- `pnpm exec playwright test --project=desktop-chromium --workers=1`: 4/4 passed. Includes a complete four-session match and rematch, seat swaps, private dealing, reload recovery, and two delayed-acknowledgement regressions.
+- Android-sized Chromium and installed desktop Edge: four-session smoke passed in each.
+- Linux Firefox, desktop WebKit, and iPhone-sized WebKit: four-session smoke passed, 3/3. These checks include 360px layout where configured, minimum 44px card controls, a complete trick, and reload recovery.
+- In-app browser inspection: lobby and 13-card table at 360px, no horizontal overflow. Text ranks and suit symbols; no images or generated artwork.
+- `docker build -t hokm:local .`: passed. Ran the resulting image as the unprivileged node user and verified health, HTML, bundled JavaScript, same-origin WebSocket, room create/join/leave, and token privacy through its published loopback port. Verification container stopped afterward.
+
+## Regression and review evidence
+Rules, room transitions, sockets, frontend controls and acknowledgement regressions were observed failing before their corresponding implementations, then passing.
+Backend review caught blocked swaps between occupied lobby seats; fixed with readiness reset and a regression test.
+Final review caught uncertain Create/Join and Leave results after delayed acknowledgements. Entry now allows bounded late credential recovery; uncertain Leave reconciles through resume. Packet-boundary browser tests delay exactly one acknowledgement by 5.5 seconds and verify the outcome. Scoped re-review confirmed both findings resolved with no further concrete defects introduced by those fixes.
+
+## Reproduce browser compatibility checks
+```sh
+docker build -f Dockerfile.browser-tests -t hokm-browser-tests .
+docker run --rm --ipc=host hokm-browser-tests
+```
+This uses the official Playwright Linux image with the installed Playwright version. It runs the Firefox and WebKit smoke matrix. The Chromium full match and acknowledgement tests can be run with the command above.
+
+The local Windows Firefox runner failed to launch because of a side-by-side mozglue assembly error; the Windows WebKit runner stalled during multi-context automation. Equivalent browser-engine checks passed in Linux. These are recorded as runner limitations, not passed Windows checks.
+
+## Scope and remaining checks
+Phone tests use browser/device emulation; physical iPhone and Android checks have not been performed.
+No public deployment or HTTPS reverse proxy has been configured or tested. Rooms exist in one process's memory and end on restart. That original MVP required four humans. Milestone 2 adds bots as documented below; replacement players, accounts and matchmaking remain outside the implemented scope.
+
+## Milestone 2 verification (7 September 2026)
+
+- Installed Vitest runner: 57/57 tests passed across seven files. New coverage includes all human/bot seat counts, noncontiguous human seats, host/readiness enforcement, bot private views and action validation, delayed moves, changed revisions, reconnect pauses, cleanup, and a complete mixed match/rematch.
+- TypeScript: node node_modules/typescript/bin/tsc --noEmit passed.
+- Production artifacts: direct Vite client build and esbuild Node server bundle passed.
+- Independent read-only code review found no actionable defects. Its two suggested seat/scheduler boundary tests were added and passed.
+
+The local pnpm wrapper attempted an automatic dependency reinstall and stopped because no interactive terminal was available. Verification used the existing installed tools directly; package manifests and lockfile were not changed.
+
+- Bot browser tests: desktop Chromium full mixed match, lobby cleanup and a second start passed; 360px reload/private-hand/trick smoke passed on desktop Chromium and Android-sized Chromium (3 passed, 1 intentional mobile full-match skip). The narrow-screen screenshot was visually inspected.
+- Existing desktop Chromium acknowledgement regressions (2) and four-human seating/deal/reload/trick smoke passed. The smoke passed again after correcting the trump-button test query.
+- The four-human full-match browser regression is NOT verified in this session. An initial overlapping run lost its shared development server. An isolated run exposed a count-then-isEnabled race when the trump button disappeared; the helper now queries an enabled button atomically. The next run reached hand 9 but timed out and reported a truncated trace archive. A run with tracing disabled also timed out, with its final snapshot showing a lost connection. The underlying cause of these remaining browser-run failures is unresolved; they are not counted as passes. The four-human full-match unit test passes.
+- Bot smoke tests were rerun after applying the atomic trump query to the new helper: desktop Chromium passed, including reload, private-hand retention, 360px layout and a completed trick. The Android-sized rerun timed out during page fixture setup before the test body ran. Its earlier smoke run passed, but the final rerun is not counted as a pass.
+- Firefox, WebKit and physical-device checks were not rerun for milestone 2.
+
+Direct commands used for the final checks:
+
+~~~sh
+node node_modules/vitest/vitest.mjs run
+node node_modules/typescript/bin/tsc --noEmit
+node node_modules/vite/bin/vite.js build
+node node_modules/esbuild/bin/esbuild server/index.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/server/index.js
+node node_modules/@playwright/test/cli.js test e2e/bots.spec.ts --project=desktop-chromium --project=android-chromium --workers=1
+~~~
+
+## Tactical bot verification (7 September 2026)
+
+- 74/74 unit/socket tests passed across ten files. Coverage includes tactical scenarios, void inference, public-history integrity/reset, privacy under changed hidden deals, paired-benchmark symmetry, and the existing room/scheduler/frontend/socket regressions.
+- TypeScript checking, Vite production client build and esbuild server bundle were run for this upgrade. Build completion is recorded with browser results below.
+- Static independent review found no actionable defects in tactics, history, privacy or benchmark pairing.
+- Development benchmark: 323 wins / 400 hands (80.75%).
+- Held-out validation: 1,646 wins / 2,000 hands (82.3%) over 1,000 paired deals; seed 1592620628. Approved acceptance threshold: 65%.
+- Approximate paired 95% win-rate interval: 80.82%-83.78%. This treats each paired deal as one independent sample.
+- Mean hand-point advantage: +0.938 per hand. Tactical decision count: 38,394; measured p95 decision time 0.2379ms, maximum 5.8411ms on this local run. These timings measure the policy function, not concurrent-room server latency or the intentional 600ms pacing.
+- Competitive strength against human players remains a manual playtest criterion. The benchmark establishes improvement against the frozen old policy only.
+
+Reproduce the strength check with:
+~~~sh
+node node_modules/tsx/dist/cli.mjs benchmarks/bots.ts --validation
+~~~
+
+- Production builds passed: TypeScript, Vite client and esbuild Node server.
+- Isolated Chromium browser tests: 2/2 passed. The 360px reload/private-hand/trick smoke completed in 1.5s; a complete mixed match/rematch/second-start flow completed in 32.3s. Tests used the built client, the real server and 40ms bot pacing.
+- The earlier four-human full-match and platform-runner limitations remain historical unresolved checks; this upgrade did not count them as fresh passes. Physical devices were not tested.
+
+Reproduce the isolated browser checks after building:
+~~~sh
+node node_modules/@playwright/test/cli.js test bots.spec.ts --config=e2e --workers=1 --trace=off --output=test-results-tactical-bots
+~~~

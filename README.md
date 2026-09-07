@@ -1,0 +1,71 @@
+# Hokm
+A plain, responsive four-seat Hokm game for phone and desktop browsers. Play with 1-4 humans; basic server-side bots can fill empty seats. No generated images, artwork, accounts or matchmaking.
+
+## Run locally
+Use Node.js 24 LTS and pnpm 10.32.1.
+```sh
+npm install -g pnpm@10.32.1
+pnpm install --frozen-lockfile
+pnpm dev
+```
+Open http://localhost:5173. The frontend proxies the multiplayer connection to port 3001.
+For phones on the same Wi-Fi, open the Network URL printed by Vite (the PC's LAN address with :5173). The PC must remain running and the network must permit connections. Internet play requires deployment; localhost links do not reach other households.
+
+Create a room with a nickname and share its six-character code. Each person joins in their own browser/tab. Select an empty seat or swap with another player in the lobby. Seats 1 and 3 are Team 1; seats 2 and 4 are Team 2. Everyone presses Ready; the host starts. Seat changes reset all readiness. With four humans, use Start game. With 1-3 humans, the host can choose Start with bots to fill empty seats. Every present human must be connected and ready; disconnected reserved seats are not replaced.
+
+Hakem chooses trump using their first five cards. Legal cards are enabled on your turn; tap/click one to play, or Tab to it and press Enter/Space. The host advances completed hands and returns a completed match to the lobby with Play again. See [the full rules](docs/rules.md).
+
+## Connection behavior
+Reloading the same tab within two minutes restores its private seat and hand. Credentials stay in sessionStorage for that tab; keep that tab open. Another tab restoring the same credentials takes over the seat and disables the old connection. Storage-blocked browsers can play but cannot reliably recover after a reload.
+
+When someone disconnects during a match, play pauses for up to 120 seconds after the server detects the disconnect. If they do not return, the match is discarded without awarding additional points; remaining players return to the lobby and missing seats become available. An explicit Leave ends the current match immediately. In the lobby a disconnected seat is reserved for 120 seconds. If the host leaves or expires, hosting passes to a remaining player.
+
+Rooms live only in server memory. Restarting/deploying the server ends every room; players receive an explanation and can create or join a new room. A running match cannot accept replacement players. Bots fill empty seats only when starting a match; automatic replacement remains a future milestone.
+
+## Verify
+```sh
+pnpm test
+pnpm typecheck
+pnpm build
+pnpm exec playwright install chromium firefox webkit
+pnpm test:e2e
+```
+Tests cover rules, state privacy, session authorization, duplicate/stale commands, deadlines, a complete match, and real Socket.IO connections. Browser tests cover four separate sessions, seating, dealing, reload recovery, a trick, 360px layout/tap targets and a full match/rematch. Desktop Edge is included automatically on Windows when installed. Phone browser projects emulate Android/Chrome and iPhone/WebKit; physical device testing remains a separate release check.
+
+For the Linux Firefox/WebKit runner and recorded results, see [verification](docs/verification.md). This also records local Windows runner limitations.
+
+## Production
+```sh
+pnpm build
+pnpm start
+```
+The Node server serves the built client and Socket.IO together at http://localhost:3001. PORT can override 3001. PUBLIC_ORIGIN can specify the exact externally visible origin, e.g. https://hokm.example.com, when using a reverse proxy.
+
+Deploy a **single continuously running Node process** behind HTTPS with WebSocket upgrade and long-polling support. Preserve the original Host header, or set PUBLIC_ORIGIN. Run one instance: there is no shared room storage or multi-instance routing. Do not use a static-only host or a service that suspends active servers. /health returns a small readiness response.
+
+Alternatively:
+```sh
+docker build -t hokm .
+docker run --rm -p 3001:3001 hokm
+```
+The image runs as the unprivileged node user. HTTPS termination belongs to the hosting platform/reverse proxy. The container build and local HTTP/WebSocket smoke check passed; a hosting account, public deployment and production URL are not configured.
+
+## Structure
+- shared/rules.ts: pure game state transitions, separate from transport and UI.
+- shared/types.ts and protocol.ts: private-view types and validated commands.
+- server/rooms.ts: authoritative room/game lifecycle and view projection.
+- server/bots.ts and bot-runner.ts: private-view bot decisions and delayed, revalidated actions.
+- server/sessions.ts: secure guest tokens, random room codes and cryptographic shuffling.
+- server/index.ts: HTTP/Socket.IO, origin checks, action limits and cleanup.
+- src/: plain React controls and connection state.
+- tests/: rules, room, socket and frontend rendering tests.
+- e2e/: browser interactions.
+
+## Tactical bots
+Bots are identified in the player list and use the same validated action path as humans. They evaluate trump length and high-card strength, track public plays and demonstrated suit voids, protect their partner, take tricks with economical winners, conserve trump and lead established winners. Decisions receive only their own hand and public information; bots never share private hands.
+
+The tactical policy won 82.3% of hands against the previous lowest-legal-card bots on 1,000 held-out paired deals (2,000 hands, with the teams swapped on each deal). This measures improvement against that baseline; competitive strength against humans still needs playtesting. Run `pnpm benchmark:bots` to reproduce the seeded comparison. See [verification](docs/verification.md) for detailed evidence.
+
+Moves are spaced by 600ms by default. Server integrations can configure the delay through createHokmServer({ botDelayMs }); it is not a client-controlled setting. Bots pause whenever a human is reconnecting. The human host still chooses Next hand and Play again.
+
+Returning to the lobby removes all bots and resets human readiness. Leaving or disconnecting for two minutes still ends the match; bots do not take over departing humans. Rooms containing no remaining humans are removed. Milestone 3 vacancy/replacement policies remain separate work.

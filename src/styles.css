@@ -1,0 +1,148 @@
+:root {
+  color: #1d2420;
+  background: #f5f6f4;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-synthesis: none;
+  line-height: 1.5;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+button, input { font: inherit; }
+
+button, input {
+  min-height: 44px;
+  border: 1px solid #536159;
+  border-radius: 0.35rem;
+}
+
+button {
+  padding: 0.65rem 1rem;
+  color: #fff;
+  background: #24543c;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) { background: #193c2b; }
+button:focus-visible, input:focus-visible { outline: 3px solid #d59b2d; outline-offset: 2px; }
+button:disabled { cursor: not-allowed; opacity: 0.48; }
+button.secondary { color: #1d2420; background: #fff; }
+
+input {
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  color: #1d2420;
+  background: #fff;
+}
+
+h1, h2, p { margin-top: 0; }
+h1 { margin-bottom: 0.5rem; font-size: clamp(1.8rem, 7vw, 2.7rem); line-height: 1.1; }
+h2 { margin-bottom: 0.75rem; font-size: 1.15rem; }
+
+.shell {
+  width: min(100% - 2rem, 68rem);
+  margin: 0 auto;
+  padding: 2rem 0 4rem;
+}
+
+.shell--home { width: min(100% - 2rem, 34rem); }
+.shell--table { display: grid; gap: 1.5rem; }
+.eyebrow { margin-bottom: 0.35rem; color: #526059; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.hint { color: #526059; }
+
+.room-header, .actions, .trump-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.actions, .trump-buttons { justify-content: flex-start; margin-top: 1rem; }
+.entry-forms { display: grid; gap: 1rem; margin-top: 2rem; }
+.entry-forms label, .join-form label { display: grid; gap: 0.35rem; font-weight: 650; }
+.entry-forms form > button { width: 100%; }
+.join-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0.75rem; padding-top: 1rem; border-top: 1px solid #ccd2ce; }
+
+.seat-grid, .player-grid, .scoreboard {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.seat, .player, .scoreboard > div {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.8rem;
+  border: 1px solid #aab4ae;
+  border-radius: 0.35rem;
+  color: #1d2420;
+  background: #fff;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.seat--self, .player--turn { border: 2px solid #24543c; }
+.scoreboard > div span, .player span, .seat span { color: #526059; font-size: 0.88rem; }
+.scoreboard > div strong { text-transform: capitalize; }
+
+.notice {
+  width: min(100% - 2rem, 68rem);
+  margin: 1rem auto;
+  padding: 0.75rem 1rem;
+  border: 1px solid #839189;
+  border-radius: 0.35rem;
+  background: #fff;
+}
+
+.shell > .notice { width: 100%; margin: 0 0 1rem; }
+.notice--error { border-color: #9f3939; color: #7b2020; background: #fff8f8; }
+.status-region:empty { display: none; }
+.retry-button { display: block; margin: 0.75rem auto; }
+
+.tricks-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.tricks-layout > section, .hand, .result { min-width: 0; padding: 1rem; border: 1px solid #ccd2ce; border-radius: 0.35rem; background: #fff; }
+.played-cards, .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(58px, 1fr)); gap: 0.5rem; }
+.played-card { display: grid; gap: 0.25rem; min-width: 0; color: #526059; font-size: 0.82rem; text-align: center; }
+
+.card {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 72px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.22rem;
+  padding: 0.5rem;
+  border: 1px solid #58635d;
+  color: #181c1a;
+  background: #fff;
+  font-weight: 750;
+}
+
+button.card:hover:not(:disabled) { color: #fff; background: #24543c; }
+.card--hearts, .card--diamonds { color: #a32323; }
+.card--readonly { border-radius: 0.35rem; }
+.card-rank { font-size: 1.05rem; }
+.card-suit { font-size: 1.25rem; }
+.hand .card-grid { grid-template-columns: repeat(auto-fit, minmax(58px, 1fr)); }
+
+@media (max-width: 680px) {
+  .shell { width: min(100% - 1rem, 68rem); padding-top: 1rem; }
+  .seat-grid, .player-grid, .scoreboard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tricks-layout { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 390px) {
+  .join-form { grid-template-columns: 1fr; }
+  .room-header { align-items: flex-start; }
+  .room-header > button { width: 100%; }
+  .card { min-height: 60px; }
+}

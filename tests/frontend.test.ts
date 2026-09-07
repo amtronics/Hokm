@@ -1,0 +1,186 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import type { Card as CardType, RoomView } from '../shared/types';
+import { App, ConnectionStatus } from '../src/App';
+import { Card } from '../src/Card';
+import { Hand } from '../src/Hand';
+import { Lobby } from '../src/Lobby';
+import { Table } from '../src/Table';
+
+const aceOfSpades: CardType = { id: 'spades-14', suit: 'spades', rank: 14 };
+
+const room = (overrides: Partial<RoomView> = {}): RoomView => ({
+  code: 'ABC234',
+  revision: 4,
+  selfId: 'player-1',
+  selfSeat: 0,
+  hostId: 'player-1',
+  players: [
+    { id: 'player-1', name: 'Amin', seat: 0, kind: 'human', connected: true, ready: true, cardCount: 13 },
+    { id: 'player-2', name: 'Bea', seat: 1, kind: 'human', connected: true, ready: true, cardCount: 13 },
+    { id: 'player-3', name: 'Cy', seat: 2, kind: 'human', connected: true, ready: true, cardCount: 13 },
+    { id: 'player-4', name: 'Dee', seat: 3, kind: 'human', connected: true, ready: true, cardCount: 13 },
+  ],
+  game: null,
+  pausedUntil: null,
+  endedReason: null,
+  ...overrides,
+});
+
+describe('Card', () => {
+  it('renders a text card with an accessible play label and test id', () => {
+    const html = renderToStaticMarkup(createElement(Card, { card: aceOfSpades, disabled: false, onPlay: () => undefined }));
+
+    expect(html).toContain('data-card-id="spades-14"');
+    expect(html).toContain('aria-label="Play Ace of spades"');
+    expect(html).toContain('A');
+    expect(html).toContain(String.fromCodePoint(0x2660));
+    expect(html).not.toContain('<img');
+  });
+});
+
+describe('App', () => {
+  it('renders accessible create and join controls on the home screen', () => {
+    const html = renderToStaticMarkup(createElement(App));
+
+    expect(html).toContain('Create a private four-player room');
+    expect(html).toContain('name="name"');
+    expect(html).toContain('name="code"');
+    expect(html).toContain('>Create room</button>');
+    expect(html).toContain('>Join room</button>');
+    expect(html).toContain('aria-live="polite"');
+  });
+
+  it('offers an explicit retry when connection or resume is stuck', () => {
+    const html = renderToStaticMarkup(createElement(ConnectionStatus, {
+      error: 'Could not restore the room.',
+      notice: null,
+      connection: 'disconnected',
+      onRetry: () => undefined,
+    }));
+
+    expect(html).toContain('>Retry connection</button>');
+    expect(html).toContain('Game actions are disabled while reconnecting.');
+  });
+});
+
+describe('Hand', () => {
+  it('enables only legal cards when it is the player turn', () => {
+    const html = renderToStaticMarkup(createElement(Hand, {
+      cards: [aceOfSpades, { id: 'hearts-13', suit: 'hearts', rank: 13 }],
+      legalCardIds: ['spades-14'],
+      canPlay: true,
+      pending: false,
+      onPlay: () => undefined,
+    }));
+
+    expect(html).toMatch(/data-card-id="spades-14"(?![^>]*disabled)/);
+    expect(html).toMatch(/data-card-id="hearts-13"[^>]*disabled/);
+  });
+});
+
+describe('Lobby', () => {
+  it('allows a ready host to start only when four connected players are ready', () => {
+    const html = renderToStaticMarkup(createElement(Lobby, {
+      state: room(),
+      pending: false,
+      onCommand: () => undefined,
+      onLeave: () => undefined,
+      onCopyCode: () => undefined,
+    }));
+
+    expect(html).toContain('Room ABC234');
+    expect(html).toMatch(/>Start game<\/button>/);
+    expect(html).not.toMatch(/<button[^>]*disabled[^>]*>Start game<\/button>/);
+    expect(html).toContain('Seat 1');
+    expect(html).toContain('Teammates sit opposite');
+    expect(html).toContain('aria-label="Swap seats with Bea"');
+    expect(html).toContain('Everyone must ready again after seats change.');
+  });
+
+  it('keeps start disabled until every seat has a connected ready player', () => {
+    const waiting = room({ players: room().players.slice(0, 3) });
+    const html = renderToStaticMarkup(createElement(Lobby, {
+      state: waiting,
+      pending: false,
+      onCommand: () => undefined,
+      onLeave: () => undefined,
+      onCopyCode: () => undefined,
+    }));
+
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>Start game<\/button>/);
+  });
+});
+
+describe('Table', () => {
+  it('shows trump choices only as enabled controls for the Hakem', () => {
+    const state = room({
+      game: {
+        phase: 'trump',
+        hand: [aceOfSpades],
+        legalCardIds: [],
+        hakem: 0,
+        turn: 0,
+        trump: null,
+        playedCards: [],
+        trick: [],
+        lastTrick: null,
+        tricks: [0, 0],
+        scores: [0, 0],
+        handNumber: 1,
+        handWinner: null,
+        handPoints: 0,
+        winner: null,
+      },
+    });
+
+    const html = renderToStaticMarkup(createElement(Table, {
+      state,
+      pending: false,
+      disconnected: false,
+      onCommand: () => undefined,
+      onLeave: () => undefined,
+    }));
+
+    expect(html).toContain('Choose trump');
+    expect(html).toMatch(/aria-label="Choose spades as trump"/);
+    expect(html).toContain('Bea: 13 cards');
+    expect(html).not.toContain('hearts-13');
+    expect(html.indexOf('Your hand')).toBeLessThan(html.indexOf('Players'));
+  });
+
+  it('disables trump controls for a player who is not the Hakem', () => {
+    const state = room({
+      selfId: 'player-2',
+      selfSeat: 1,
+      game: {
+        phase: 'trump', hand: [aceOfSpades], legalCardIds: [], hakem: 0, turn: 0, trump: null,
+        playedCards: [], trick: [], lastTrick: null, tricks: [0, 0], scores: [0, 0], handNumber: 1,
+        handWinner: null, handPoints: 0, winner: null,
+      },
+    });
+
+    const html = renderToStaticMarkup(createElement(Table, {
+      state,
+      pending: false,
+      disconnected: false,
+      onCommand: () => undefined,
+      onLeave: () => undefined,
+    }));
+
+    expect(html).toMatch(/aria-label="Choose spades as trump"[^>]*disabled/);
+  });
+});
+
+it('offers a ready host start-with-bots but blocks it for missing human readiness', () => {
+ const render=(state:RoomView)=>renderToStaticMarkup(createElement(Lobby,{state,pending:false,onCommand:()=>undefined,onLeave:()=>undefined,onCopyCode:()=>undefined}));
+ const state=room({players:room().players.slice(0,2)});
+ expect(render(state)).toMatch(/<button(?![^>]*disabled)[^>]*>Start with bots<\/button>/);
+ state.players[1]={...state.players[1],ready:false};
+ expect(render(state)).toMatch(/<button[^>]*disabled[^>]*>Start with bots<\/button>/);
+ state.players[1]={...state.players[1],ready:true,connected:false};
+ expect(render(state)).toMatch(/<button[^>]*disabled[^>]*>Start with bots<\/button>/);
+ state.selfId='player-2';state.selfSeat=1;
+ expect(render(state)).not.toContain('Start with bots');
+});

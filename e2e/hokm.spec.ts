@@ -1,0 +1,96 @@
+import { test, expect, type Browser, type Page, type BrowserContext, type TestInfo } from '@playwright/test';
+
+async function table(browser:Browser,testInfo:TestInfo) {
+ const contexts:BrowserContext[]=[];const pages:Page[]=[];const errors:string[]=[];
+ for(let i=0;i<4;i++){
+  const context=await browser.newContext({...testInfo.project.use,baseURL:'http://localhost:5173'});
+  contexts.push(context);const page=await context.newPage();pages.push(page);
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.goto('/');await page.getByRole('textbox',{name:'Your name',exact:true}).fill('Player '+(i+1));
+  if(i===0)await page.getByRole('button',{name:'Create room',exact:true}).click();
+  else {
+   const heading=await pages[0].getByRole('heading',{name:/^Room /}).innerText();
+   const code=heading.replace('Room ','');
+   await page.getByRole('textbox',{name:'Room code',exact:true}).fill(code);
+   await page.getByRole('button',{name:'Join room',exact:true}).click();
+  }
+  await expect(page.getByRole('heading',{name:'Choose a seat',exact:true})).toBeVisible();
+ }
+ return {contexts,pages,errors};
+}
+async function readyAndStart(pages:Page[]){
+ for(const page of pages){ await page.bringToFront();
+  await page.getByRole('button',{name:'Ready',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Not ready',exact:true})).toBeEnabled();
+ }
+ await pages[0].getByRole('button',{name:'Start game',exact:true}).click();
+ for(const page of pages)await expect(page.getByRole('heading',{name:'Hokm table',exact:true})).toBeVisible();
+}
+async function trumpOwner(pages:Page[]){
+ for(let i=0;i<4;i++){await pages[i].bringToFront();const button=pages[i].locator('button[aria-label="Choose hearts as trump"]:enabled');if(await button.count())return i;}
+ return -1;
+}
+async function turnOwner(pages:Page[]){
+ for(let i=0;i<4;i++)if(await pages[i].locator('button[data-card-id]:enabled').count())return i;
+ return -1;
+}
+async function playOne(pages:Page[]){
+ let owner=-1;
+ await expect.poll(async()=>{owner=await turnOwner(pages);return owner;}).toBeGreaterThanOrEqual(0);
+ await pages[owner].bringToFront();const button=pages[owner].locator('button[data-card-id]:enabled').first();
+ const id=await button.getAttribute('data-card-id');
+ await button.click();
+ await expect(pages[owner].locator('button[data-card-id="'+id+'"]')).toHaveCount(0);
+}
+test('four players can swap partners, deal private hands, reload and play a trick',async({browser},testInfo)=>{
+ const {contexts,pages,errors}=await table(browser,testInfo);
+ try{
+  // Four occupied seats must still allow partner changes.
+  await pages[0].getByRole('button',{name:'Swap seats with Player 2',exact:true}).click();
+  await expect(pages[0].getByRole('button',{name:/Seat 2, Player 1, your seat/})).toBeVisible();
+  await readyAndStart(pages);
+  let owner=-1;await expect.poll(async()=>{owner=await trumpOwner(pages);return owner;}).toBeGreaterThanOrEqual(0);
+  for(let i=0;i<4;i++){await pages[i].bringToFront();await expect(pages[i].locator('button[data-card-id]')).toHaveCount(i===owner?5:0);}
+  await pages[owner].bringToFront();await pages[owner].getByRole('button',{name:'Choose hearts as trump',exact:true}).click();
+  const hands:string[][]=[];
+  for(const page of pages){ await page.bringToFront();
+   await expect(page.locator('button[data-card-id]')).toHaveCount(13);
+   hands.push(await page.locator('button[data-card-id]').evaluateAll(elements=>elements.map(el=>el.getAttribute('data-card-id')!)));
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+   expect(await page.locator('button[data-card-id]').evaluateAll(elements=>elements.every(el=>{const r=el.getBoundingClientRect();return r.width>=44&&r.height>=44;}))).toBe(true);
+  }
+  expect(new Set(hands.flat()).size).toBe(52);
+  await pages[1].reload();
+  await expect(pages[1].getByRole('heading',{name:'Hokm table',exact:true})).toBeVisible();
+  await expect(pages[1].locator('button[data-card-id]')).toHaveCount(13);
+  expect(await pages[1].locator('button[data-card-id]').evaluateAll(elements=>elements.map(el=>el.getAttribute('data-card-id')!))).toEqual(hands[1]);
+  for(let i=0;i<4;i++)await playOne(pages);
+  await expect(pages[0].getByText(/^Won by Player /)).toBeVisible();
+  expect(errors).toEqual([]);
+ } finally {await Promise.all(contexts.map(c=>c.close()));}
+});
+test('four human browser sessions finish an entire match and return to the lobby for a rematch',async({browser},testInfo)=>{
+ test.skip(testInfo.project.name!=='desktop-chromium','Full match once; browser compatibility uses the shared four-player flow.');
+ test.setTimeout(300000);
+ const {contexts,pages,errors}=await table(browser,testInfo);
+ try{
+  await readyAndStart(pages);
+  let steps=0;
+  const host=pages[0];
+  while(!(await host.getByRole('heading',{name:/wins the match/}).count()) && steps++<800){
+   const next=host.getByRole('button',{name:'Next hand',exact:true});
+   if(await next.isVisible()){await next.click();await expect(next).toHaveCount(0);continue;}
+   const owner=await trumpOwner(pages);
+   if(owner>=0){await pages[owner].bringToFront();await pages[owner].getByRole('button',{name:'Choose hearts as trump',exact:true}).click();continue;}
+   await playOne(pages);
+  }
+  expect(steps).toBeLessThan(800);
+  await expect(host.getByRole('heading',{name:/wins the match/})).toBeVisible();
+  await host.getByRole('button',{name:'Play again',exact:true}).click();
+  for(const page of pages){ await page.bringToFront();
+   await expect(page.getByRole('heading',{name:'Choose a seat',exact:true})).toBeVisible();
+   await expect(page.getByRole('button',{name:'Ready',exact:true})).toBeEnabled();
+  }
+  expect(errors).toEqual([]);
+ }finally{await Promise.all(contexts.map(c=>c.close()));}
+});
