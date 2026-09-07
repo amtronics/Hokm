@@ -2,6 +2,8 @@ import type { Action } from '../shared/protocol';
 import { SUITS, type PlayedCard, type RoomView, type Suit } from '../shared/types';
 import { Card } from './Card';
 import { Hand } from './Hand';
+import { PlayerSeat } from './PlayerSeat';
+import { tablePosition } from './table-layout';
 
 const suitSymbols: Record<Suit, string> = {
   clubs: '\u2663',
@@ -18,15 +20,15 @@ export interface TableProps {
   onLeave: () => void;
 }
 
-function PlayerCards({ plays, state }: { plays: PlayedCard[]; state: RoomView }) {
-  if (plays.length === 0) return <p className="hint">No cards played yet.</p>;
+function PlayerCards({ plays, state, spatial = false }: { plays: PlayedCard[]; state: RoomView; spatial?: boolean }) {
+  if (plays.length === 0) return <p className="table-empty"><span aria-hidden="true">♠</span>No cards played yet.<small>Play moves anticlockwise</small></p>;
   return (
-    <div className="played-cards">
+    <div className={spatial ? 'trick-cards' : 'played-cards'}>
       {plays.map((play) => {
         const player = state.players.find((candidate) => candidate.seat === play.seat);
         return (
-          <div className="played-card" key={`${play.seat}-${play.card.id}`}>
-            <span>{player?.name ?? `Seat ${play.seat + 1}`}</span>
+          <div className={`played-card${spatial ? ` played-card--${tablePosition(play.seat, state.selfSeat)}` : ''}`} data-seat={play.seat} key={`${play.seat}-${play.card.id}`}>
+            <span className={spatial ? 'sr-only' : undefined}>{player?.name ?? `Seat ${play.seat + 1}`}</span>
             <Card card={play.card} readonly />
           </div>
         );
@@ -43,6 +45,8 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
   const blocked = pending || disconnected || state.pausedUntil !== null || Boolean(state.endedReason);
   const playerName = (seat: number) => state.players.find((player) => player.seat === seat)?.name ?? `Seat ${seat + 1}`;
   const activeGame = game.phase !== 'matchEnd';
+  const takingTurns = !blocked && (game.phase === 'playing' || game.phase === 'trump');
+  const yourTurn = takingTurns && game.turn === state.selfSeat;
   const leave = () => {
     if (!activeGame || typeof window === 'undefined' || window.confirm('Leaving now will end the match for everyone. Leave room?')) {
       onLeave();
@@ -68,15 +72,27 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
       {state.endedReason && <p className="notice notice--error" role="alert">{state.endedReason}</p>}
 
       <section className="scoreboard" aria-label="Game status">
-        <div><span>Hakem</span><strong>{playerName(game.hakem)}</strong></div>
-        <div><span>Trump</span><strong>{game.trump ? `${suitSymbols[game.trump]} ${game.trump}` : 'Not chosen'}</strong></div>
-        <div><span>Turn</span><strong>{playerName(game.turn)}</strong></div>
-        <div><span>Match score</span><strong>{game.scores[0]} - {game.scores[1]}</strong></div>
-        <div><span>Tricks</span><strong>{game.tricks[0]} - {game.tricks[1]}</strong></div>
+        <div className="team-score"><span>Team 1 · {state.selfSeat % 2 === 0 ? 'Your team' : 'Opponents'}</span><strong>{game.scores[0]} <small>points</small></strong><span>{game.tricks[0]} / 7 tricks</span></div>
+        <div className="trump-status"><span>Trump</span><strong className={game.trump ? `suit--${game.trump}` : undefined}>{game.trump ? suitSymbols[game.trump] : '—'}</strong><span>{game.trump ?? 'Not chosen'}</span></div>
+        <div className="team-score"><span>Team 2 · {state.selfSeat % 2 === 1 ? 'Your team' : 'Opponents'}</span><strong>{game.scores[1]} <small>points</small></strong><span>{game.tricks[1]} / 7 tricks</span></div>
+      </section>
+
+      <p className={`turn-notice${yourTurn ? ' turn-notice--yours' : ''}`} role="status">
+        {blocked ? (pending ? 'Sending your move…' : 'Play is paused') : game.phase === 'trump' ? (yourTurn ? 'Choose trump from your first five cards' : `${playerName(game.hakem)} is choosing trump`) : game.phase === 'playing' ? (yourTurn ? 'Your turn · Choose a card below' : `${playerName(game.turn)} is playing`) : 'Hand complete'}
+      </p>
+
+      <section className="felt-table" aria-label="Players and current trick">
+        {state.players.map((player) => (
+          <PlayerSeat key={player.id} player={player} selfSeat={state.selfSeat} hakem={game.hakem} isTurn={takingTurns && player.seat === game.turn} cardCount={player.seat === state.selfSeat ? game.hand.length : player.cardCount} />
+        ))}
+        <section className="current-trick" aria-labelledby="current-trick-title">
+          <h2 id="current-trick-title" className="sr-only">Current trick</h2>
+          <PlayerCards plays={game.trick} state={state} spatial />
+        </section>
       </section>
 
       {game.phase === 'trump' && (
-        <section aria-labelledby="trump-title">
+        <section className="trump-picker" aria-labelledby="trump-title">
           <h2 id="trump-title">Choose trump</h2>
           {state.selfSeat !== game.hakem && <p className="hint">Waiting for {playerName(game.hakem)} to choose.</p>}
           <div className="trump-buttons">
@@ -84,6 +100,7 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
               <button
                 type="button"
                 key={suit}
+                className={`trump-choice suit--${suit}`}
                 aria-label={`Choose ${suit} as trump`}
                 disabled={blocked || state.selfSeat !== game.hakem || game.turn !== state.selfSeat}
                 onClick={() => onCommand({ type: 'trump', suit })}
@@ -103,35 +120,15 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
         onPlay={(cardId) => onCommand({ type: 'play', cardId })}
       />
 
-      <section aria-labelledby="players-title">
-        <h2 id="players-title">Players</h2>
-        <div className="player-grid">
-          {state.players.map((player) => (
-            <div className={`player${player.seat === game.turn ? ' player--turn' : ''}`} key={player.id}>
-              <strong>{player.name}{player.kind === 'bot' ? ' (bot)' : player.id === state.selfId ? ' (you)' : ''}</strong>
-              <span>{player.id === state.selfId ? `${game.hand.length} cards` : `${player.name}: ${player.cardCount} cards`}</span>
-              <span>Seat {player.seat + 1}{player.seat === game.hakem ? ' - Hakem' : ''}</span>
-              {!player.connected && <span>Disconnected</span>}
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <div className="tricks-layout">
-        <section aria-labelledby="current-trick-title">
-          <h2 id="current-trick-title">Current trick</h2>
-          <PlayerCards plays={game.trick} state={state} />
-        </section>
-        <section aria-labelledby="previous-trick-title">
+        <section className="previous-trick" aria-labelledby="previous-trick-title">
           <h2 id="previous-trick-title">Previous trick</h2>
           {game.lastTrick ? (
             <>
               <p className="hint">Won by {playerName(game.lastTrick.winner)}</p>
-              <PlayerCards plays={game.lastTrick.plays} state={state} />
+              <details><summary>View the four cards</summary><PlayerCards plays={game.lastTrick.plays} state={state} /></details>
             </>
           ) : <p className="hint">No previous trick.</p>}
         </section>
-      </div>
 
       {game.phase === 'handEnd' && (
         <section className="result" role="status">

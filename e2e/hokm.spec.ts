@@ -34,12 +34,19 @@ async function turnOwner(pages:Page[]){
  for(let i=0;i<4;i++)if(await pages[i].locator('button[data-card-id]:enabled').count())return i;
  return -1;
 }
-async function playOne(pages:Page[]){
+async function playOne(pages:Page[], key?: 'Enter' | 'Space'){
  let owner=-1;
  await expect.poll(async()=>{owner=await turnOwner(pages);return owner;}).toBeGreaterThanOrEqual(0);
  await pages[owner].bringToFront();const button=pages[owner].locator('button[data-card-id]:enabled').first();
  const id=await button.getAttribute('data-card-id');
- await button.click();
+ if(key) {
+  // With trump chosen, Tab from Leave reaches the first legal card; disabled cards are skipped.
+  await pages[owner].getByRole('button',{name:'Leave room',exact:true}).focus();
+  await pages[owner].keyboard.press('Tab');
+  await expect(button).toBeFocused();
+  expect(await button.evaluate(el=>getComputedStyle(el).outlineStyle)).toBe('solid');
+  await pages[owner].keyboard.press(key);
+ } else await button.click();
  await expect(pages[owner].locator('button[data-card-id="'+id+'"]')).toHaveCount(0);
 }
 test('four players can swap partners, deal private hands, reload and play a trick',async({browser},testInfo)=>{
@@ -64,7 +71,17 @@ test('four players can swap partners, deal private hands, reload and play a tric
   await expect(pages[1].getByRole('heading',{name:'Hokm table',exact:true})).toBeVisible();
   await expect(pages[1].locator('button[data-card-id]')).toHaveCount(13);
   expect(await pages[1].locator('button[data-card-id]').evaluateAll(elements=>elements.map(el=>el.getAttribute('data-card-id')!))).toEqual(hands[1]);
-  for(let i=0;i<4;i++)await playOne(pages);
+  for(const page of pages){
+   const positions=await page.locator('.player').evaluateAll(players=>players.map(player=>{
+    const r=player.getBoundingClientRect();
+    return {self:player.textContent!.includes('(you)'),partner:player.textContent!.includes('Partner'),x:r.x+r.width/2,y:r.y+r.height/2};
+   }));
+   const self=positions.find(p=>p.self)!;const partner=positions.find(p=>p.partner)!;
+   expect(self.y).toBeGreaterThan(Math.max(...positions.filter(p=>!p.self).map(p=>p.y)));
+   expect(partner.y).toBeLessThan(Math.min(...positions.filter(p=>!p.partner).map(p=>p.y)));
+   expect(Math.abs(self.x-partner.x)).toBeLessThan(2);
+  }
+  for(let i=0;i<4;i++)await playOne(pages,i===0?'Enter':i===1?'Space':undefined);
   await expect(pages[0].getByText(/^Won by Player /)).toBeVisible();
   expect(errors).toEqual([]);
  } finally {await Promise.all(contexts.map(c=>c.close()));}

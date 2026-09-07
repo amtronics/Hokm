@@ -36,5 +36,15 @@ server/bot-knowledge.ts derives unseen cards, established winners and demonstrat
 
 benchmarks/bots.ts runs independent hands with the same deck and Hakem repeated after swapping which team uses the tactical policy. Development uses 200 pairs and seed 539363591; held-out validation uses 1,000 pairs and seed 1592620628. Validation was not used to tune weights. Tests require the identical baseline on both sides to balance at exactly 50%. Browser bot tests own a server on an ephemeral port and use the built frontend, avoiding shared-server lifecycle conflicts; only their pacing is accelerated to 40ms.
 
+## Graphical interface (approach A)
+
+Approved after the tactical bot upgrade: graphical table first, followed by matching lobby and entry screens. Both stages reuse React and CSS without a canvas renderer, image assets or new dependencies. Vacancy/replacement policies remain a separate subsequent milestone.
+
+src/table-layout.ts maps absolute server seats to a viewer-relative compass: self bottom, next seat right, partner top, previous seat left. Lobby seats, PlayerSeat badges and current-trick cards share this mapping. Seat numbers, team membership and commands retain their existing meaning. Card.tsx renders cream card faces with mirrored corners and suit symbols; native buttons and accessible names remain the interaction surface.
+
+The table shows team-labelled points/tricks, trump, turn status, public opponent card counts and a private wrapping hand. Previous-trick cards use a disclosure with the winner always visible. Pending actions and disconnected/paused games suppress the turn highlight and card controls. All visual state derives from RoomView; no server, rule, protocol, bot or useGame changes are needed. Phone cards remain individually exposed, and decorative transitions respect reduced motion.
+
+Regression coverage includes all four seat perspectives, graphical public-play placement, action blocking, keyboard play, responsive sizing and existing room/recovery/match flows. See verification.md for actual results and remaining checks.
+
 ## Next milestone
 Explicit vacancy/replacement policies: whether and when bots inherit departed human seats, and whether new humans may take over during matches. No automatic replacement is included in milestone 2. Public hosting and persistent room recovery also need separate decisions.

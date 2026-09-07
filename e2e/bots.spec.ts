@@ -48,6 +48,16 @@ test('one human plays with three bots, reloads and completes a trick on a narrow
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
  expect(await page.locator('button[data-card-id]').evaluateAll(cards=>cards.every(card=>{const r=card.getBoundingClientRect();return r.width>=44&&r.height>=44;}))).toBe(true);
  await page.screenshot({path:testInfo.outputPath('bots-mobile.png'),fullPage:true});
+ // Check intermediate breakpoints as well as both ends; resize never changes a private hand.
+ for(const width of [480,600,1280]) {
+  await page.setViewportSize({width,height:900});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  expect(await page.locator('button[data-card-id]').evaluateAll(cards=>cards.every(card=>{const r=card.getBoundingClientRect();return r.width>=44&&r.height>=44;}))).toBe(true);
+ }
+ await page.screenshot({path:testInfo.outputPath('table-desktop.png'),fullPage:true});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ expect(await page.locator('button[data-card-id]').first().evaluate(el=>getComputedStyle(el).transitionDuration)).toBe('0s');
+ await page.setViewportSize({width:360,height:800});
  await expect(async()=>{await humanStep(page);await expect(page.getByText(/^Won by /)).toBeVisible();}).toPass({timeout:15000,intervals:[200]});
  expect(errors).toEqual([]);
 });

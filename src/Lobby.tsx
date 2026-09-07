@@ -1,5 +1,6 @@
 import type { Action } from '../shared/protocol';
 import type { RoomView, Seat } from '../shared/types';
+import { tablePosition } from './table-layout';
 
 export interface LobbyProps {
   state: RoomView;
@@ -18,7 +19,7 @@ export function Lobby({ state, pending, onCommand, onLeave, onCopyCode }: LobbyP
   const canStart = state.players.length === 4 && humansReady;
 
   return (
-    <main className="shell">
+    <main className="shell shell--lobby">
       <header className="room-header">
         <div>
           <p className="eyebrow">Private room</p>
@@ -30,24 +31,28 @@ export function Lobby({ state, pending, onCommand, onLeave, onCopyCode }: LobbyP
       {state.endedReason && <p className="notice notice--error" role="alert">{state.endedReason}</p>}
 
       <section aria-labelledby="seats-title">
+        <div className="lobby-intro">
         <h2 id="seats-title">Choose a seat</h2>
         <p className="hint">Teammates sit opposite: seats 1 and 3 play against seats 2 and 4. Select an occupied seat to swap with that player. Everyone must ready again after seats change.</p>
+        </div>
         <div className="seat-grid">
+          <div className="lobby-center" aria-hidden="true"><strong>HOKM</strong><span>Four seats. Two teams.</span></div>
           {([0, 1, 2, 3] as Seat[]).map((seat) => {
             const player = state.players.find((candidate) => candidate.seat === seat);
             const isSelf = player?.id === state.selfId;
             return (
               <button
                 type="button"
-                className={`seat${isSelf ? ' seat--self' : ''}`}
+                className={`seat seat--${tablePosition(seat, state.selfSeat)}${isSelf ? ' seat--self' : ''}`}
                 key={seat}
                 disabled={pending || isSelf}
                 onClick={() => onCommand({ type: 'seat', seat })}
                 aria-label={isSelf ? `Seat ${seat + 1}, ${player.name}, your seat` : player ? `Swap seats with ${player.name}` : `Move to empty seat ${seat + 1}`}
               >
                 <strong>Seat {seat + 1}</strong>
+                <span className="seat-team">Team {seat % 2 + 1}{!isSelf && seat % 2 === state.selfSeat % 2 ? ' · Partner' : ''}</span>
                 <span>{player ? `${player.name}${isSelf ? ' (you)' : ''}` : 'Empty'}</span>
-                {player && <span>{player.connected ? (player.ready ? 'Ready' : 'Not ready') : 'Disconnected'}</span>}
+                {player && <span className="seat-ready">{player.connected ? (player.ready ? '✓ Ready' : 'Not ready') : 'Disconnected'}</span>}
               </button>
             );
           })}

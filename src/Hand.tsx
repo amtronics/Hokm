@@ -14,7 +14,10 @@ export function Hand({ cards, legalCardIds, canPlay, pending, onPlay }: HandProp
 
   return (
     <section className="hand" aria-labelledby="your-hand-title">
-      <h2 id="your-hand-title">Your hand</h2>
+      <div className="hand-heading">
+        <h2 id="your-hand-title">Your hand <span className="hand-count">{cards.length}</span></h2>
+        <p className="hint">{canPlay && !pending ? 'Choose a highlighted card to play.' : cards.length ? 'Your cards are private.' : 'Waiting for the deal.'}</p>
+      </div>
       <div className="card-grid">
         {cards.map((card) => (
           <Card

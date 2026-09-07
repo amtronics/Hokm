@@ -35,13 +35,14 @@ export interface CardProps {
 export function Card({ card, disabled = false, onPlay, readonly = false }: CardProps) {
   const content = (
     <>
-      <span className="card-rank">{rankLabels[card.rank] ?? card.rank}</span>
+      <span className="card-corner" aria-hidden="true"><span className="card-rank">{rankLabels[card.rank] ?? card.rank}</span><span>{suitSymbols[card.suit]}</span></span>
       <span aria-hidden="true" className="card-suit">{suitSymbols[card.suit]}</span>
+      <span className="card-corner card-corner--bottom" aria-hidden="true"><span className="card-rank">{rankLabels[card.rank] ?? card.rank}</span><span>{suitSymbols[card.suit]}</span></span>
     </>
   );
 
   if (readonly) {
-    return <span className={`card card--readonly card--${card.suit}`} aria-label={cardName(card)}>{content}</span>;
+    return <span role="img" className={`card card--readonly card--${card.suit}`} aria-label={cardName(card)}>{content}</span>;
   }
 
   return (

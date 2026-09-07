@@ -2,6 +2,7 @@ import { type FormEvent, useState } from 'react';
 import { Lobby } from './Lobby';
 import { Table } from './Table';
 import { useGame } from './useGame';
+import { Card } from './Card';
 
 export function App() {
   const game = useGame();
@@ -41,13 +42,21 @@ export function App() {
 
   return (
     <main className="shell shell--home">
-      <header>
-        <p className="eyebrow">Four players - two teams</p>
+      <div className="home-layout">
+      <header className="home-intro">
+        <p className="eyebrow">The classic Persian card game</p>
         <h1>Hokm</h1>
         <p>Create a private four-player room or join friends with their six-character code.</p>
+        <div className="home-cards" aria-hidden="true">
+          <Card card={{ id: 'hearts-13', suit: 'hearts', rank: 13 }} readonly />
+          <Card card={{ id: 'spades-14', suit: 'spades', rank: 14 }} readonly />
+          <Card card={{ id: 'diamonds-12', suit: 'diamonds', rank: 12 }} readonly />
+        </div>
+        <p className="home-footnote">Friends around a table. Or a few clever bots.</p>
       </header>
 
       <div className="entry-forms">
+        <h2>Take your seat</h2>
         <label>
           Your name
           <input
@@ -81,6 +90,7 @@ export function App() {
           </label>
           <button type="submit" disabled={game.pending || !name.trim() || code.trim().length !== 6 || game.connection !== 'connected'}>Join room</button>
         </form>
+      </div>
       </div>
 
       <ConnectionStatus error={game.error} notice={game.notice} connection={game.connection} onRetry={game.retryConnection} />

@@ -78,3 +78,26 @@ Reproduce the isolated browser checks after building:
 ~~~sh
 node node_modules/@playwright/test/cli.js test bots.spec.ts --config=e2e --workers=1 --trace=off --output=test-results-tactical-bots
 ~~~
+
+## Graphical interface verification (7 September 2026)
+
+- 83/83 unit/socket tests passed across eleven files. New checks cover all four viewer-relative seat mappings, graphical public-play placement, team labels, paused/pending/disconnected controls and the absence of a turn highlight after a hand ends. The new rendering checks failed against the prior UI before implementation.
+- TypeScript checking, Vite production client build and esbuild server build passed. No dependencies, server rules, transport or bot logic changed.
+- Desktop Chromium suite: 6/6 passed, including delayed Create/Leave acknowledgements, bot reload/trick and full match/rematch, four-human seat swaps/deal/reload/trick and a complete four-human match/rematch. The full human match completed in 3.6 minutes; this is a fresh pass for the previously outstanding check, not a claim that historical runner failures were diagnosed. Vite logged connection resets during teardown after the test passed.
+- Final expanded smoke matrix: 6/6 passed across desktop Chromium, Android-sized Chromium and desktop Edge. Checks include actual player positions from all four views, Tab navigation and Enter/Space card play, visible keyboard focus, private-hand reload, and card targets at least 44px at 360/480/600/1280px. Reduced-motion transitions were also checked. A separate isolated run of the expanded bot smoke passed.
+- Visual inspection: desktop and 360px home, lobby and game screens reviewed; a long name wraps inside its lobby seat. A 360px game measured no horizontal overflow and card targets approximately 58 by 84px. Desktop/mobile test screenshots are saved beneath test-results-graphical-layout/ and test-results-graphical-compat/.
+- Independent read-only GUI review found no actionable defects.
+- Linux compatibility runner: image build passed and 3/3 four-human smoke tests passed in Firefox, desktop WebKit and iPhone-sized WebKit, including the new seat geometry and keyboard assertions. Physical iPhone/Android devices and public hosting were not tested.
+
+Commands used (installed tools invoked directly to avoid the previously documented pnpm wrapper issue):
+
+~~~sh
+node node_modules/vitest/vitest.mjs run
+node node_modules/typescript/bin/tsc --noEmit
+node node_modules/vite/bin/vite.js build
+node node_modules/esbuild/bin/esbuild server/index.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/server/index.js
+node node_modules/@playwright/test/cli.js test --project=desktop-chromium --workers=1 --trace=off --output=test-results-graphical
+node node_modules/@playwright/test/cli.js test --project=desktop-chromium --project=android-chromium --project=desktop-edge --workers=1 --grep='narrow screen|swap partners' --trace=off --output=test-results-graphical-compat
+docker build -f Dockerfile.browser-tests -t hokm-browser-tests .
+docker run --rm --ipc=host hokm-browser-tests
+~~~

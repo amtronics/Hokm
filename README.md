@@ -1,5 +1,5 @@
 # Hokm
-A plain, responsive four-seat Hokm game for phone and desktop browsers. Play with 1-4 humans; basic server-side bots can fill empty seats. No generated images, artwork, accounts or matchmaking.
+A graphical, responsive four-seat Hokm game for phone and desktop browsers. Play with 1-4 humans; tactical server-side bots can fill empty seats. The felt table and cream playing cards use React and CSS, with no image downloads or additional graphics dependencies. No accounts or matchmaking.
 
 ## Run locally
 Use Node.js 24 LTS and pnpm 10.32.1.
@@ -14,6 +14,11 @@ For phones on the same Wi-Fi, open the Network URL printed by Vite (the PC's LAN
 Create a room with a nickname and share its six-character code. Each person joins in their own browser/tab. Select an empty seat or swap with another player in the lobby. Seats 1 and 3 are Team 1; seats 2 and 4 are Team 2. Everyone presses Ready; the host starts. Seat changes reset all readiness. With four humans, use Start game. With 1-3 humans, the host can choose Start with bots to fill empty seats. Every present human must be connected and ready; disconnected reserved seats are not replaced.
 
 Hakem chooses trump using their first five cards. Legal cards are enabled on your turn; tap/click one to play, or Tab to it and press Enter/Space. The host advances completed hands and returns a completed match to the lobby with Play again. See [the full rules](docs/rules.md).
+
+## Graphical interface
+You sit at the bottom of the table, your partner sits opposite, and play moves anticlockwise through the opponent on your right. Played cards occupy the matching positions in the centre. Player badges identify the Hakem, bots and disconnected players; opponents reveal only their card counts. Team labels identify your side of the scoreboard.
+
+Green borders mark playable cards. The hand wraps into rows on phones so every card remains a separate touch target. The previous trick's winner stays visible; expand **View the four cards** to inspect it. Keyboard focus is visible and reduced-motion preferences disable decorative transitions. The lobby uses the same seating arrangement, including after swaps.
 
 ## Connection behavior
 Reloading the same tab within two minutes restores its private seat and hand. Credentials stay in sessionStorage for that tab; keep that tab open. Another tab restoring the same credentials takes over the seat and disables the old connection. Storage-blocked browsers can play but cannot reliably recover after a reload.
@@ -57,7 +62,7 @@ The image runs as the unprivileged node user. HTTPS termination belongs to the h
 - server/bots.ts and bot-runner.ts: private-view bot decisions and delayed, revalidated actions.
 - server/sessions.ts: secure guest tokens, random room codes and cryptographic shuffling.
 - server/index.ts: HTTP/Socket.IO, origin checks, action limits and cleanup.
-- src/: plain React controls and connection state.
+- src/: graphical React screens, viewer-relative table layout and connection state.
 - tests/: rules, room, socket and frontend rendering tests.
 - e2e/: browser interactions.
 

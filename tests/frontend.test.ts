@@ -147,7 +147,7 @@ describe('Table', () => {
     expect(html).toMatch(/aria-label="Choose spades as trump"/);
     expect(html).toContain('Bea: 13 cards');
     expect(html).not.toContain('hearts-13');
-    expect(html.indexOf('Your hand')).toBeLessThan(html.indexOf('Players'));
+    expect(html).toContain('aria-label="Players and current trick"');
   });
 
   it('disables trump controls for a player who is not the Hakem', () => {
@@ -170,6 +170,40 @@ describe('Table', () => {
     }));
 
     expect(html).toMatch(/aria-label="Choose spades as trump"[^>]*disabled/);
+  });
+});
+
+describe('graphical table', () => {
+  const playing = (): RoomView => room({ game: {
+    phase: 'playing', hand: [aceOfSpades], legalCardIds: ['spades-14'], hakem: 0, turn: 0, trump: 'spades',
+    playedCards: [], trick: [{ seat: 1, card: { id: 'hearts-13', suit: 'hearts', rank: 13 } }],
+    lastTrick: null, tricks: [2, 1], scores: [3, 4], handNumber: 2, handWinner: null, handPoints: 0, winner: null,
+  } });
+  const render = (state: RoomView, pending = false, disconnected = false) => renderToStaticMarkup(createElement(Table, {
+    state, pending, disconnected, onCommand: () => undefined, onLeave: () => undefined,
+  }));
+
+  it('anchors a public play beside the correct opponent and labels both teams', () => {
+    const html = render(playing());
+    expect(html).toMatch(/class="played-card played-card--right"[^>]*data-seat="1"/);
+    expect(html).toContain('Team 1 · Your team');
+    expect(html).toContain('Team 2 · Opponents');
+    expect(html).toContain('Your turn');
+    expect(html).toContain('aria-label="Bea: 13 cards"');
+  });
+
+  it.each(['pending', 'disconnected', 'paused'] as const)('blocks card play while %s', (reason) => {
+    const state = playing();
+    if (reason === 'paused') state.pausedUntil = Date.now() + 120000;
+    const html = render(state, reason === 'pending', reason === 'disconnected');
+    expect(html).toMatch(/data-card-id="spades-14"[^>]*disabled/);
+    expect(html).not.toContain('Your turn');
+  });
+
+  it('does not mark a player as taking a turn after the hand ends', () => {
+    const state = playing();
+    state.game = { ...state.game!, phase: 'handEnd', handWinner: 0, handPoints: 1 };
+    expect(render(state)).not.toContain('player--turn');
   });
 });
 
