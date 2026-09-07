@@ -12,6 +12,7 @@ const aceOfSpades: CardType = { id: 'spades-14', suit: 'spades', rank: 14 };
 
 const room = (overrides: Partial<RoomView> = {}): RoomView => ({
   code: 'ABC234',
+  visibility: 'private',
   revision: 4,
   selfId: 'player-1',
   selfSeat: 0,

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { commandSchema, enterSchema, type Credentials } from '../shared/protocol';
+import { commandSchema, nameSchema, type Credentials } from '../shared/protocol';
 import { chooseTrump, legalCards, newGame, nextHand, playCard } from '../shared/rules';
-import type { Card, GameState, RoomView, Seat } from '../shared/types';
+import type { Card, GameState, PublicTableSummary, RoomView, RoomVisibility, Seat } from '../shared/types';
 import { firstHakem, roomCode, Sessions, shuffledDeck, type Session } from './sessions';
 
 const GRACE_MS = 120_000;
@@ -10,7 +10,7 @@ interface MemberBase { id: string; name: string; seat: Seat; ready: boolean; dis
 type HumanMember = MemberBase & { kind: 'human'; session: Session };
 type Member = HumanMember | (MemberBase & { kind: 'bot'; session: null; replacedPlayerName?: string });
 const isHuman = (member: Member): member is HumanMember => member.kind === 'human';
-interface Room { code: string; revision: number; hostId: string; players: Member[]; game: GameState | null; endedReason: string | null }
+interface Room { code: string; visibility: RoomVisibility; revision: number; hostId: string; players: Member[]; game: GameState | null; endedReason: string | null }
 interface Options { now?: () => number; deck?: () => Card[]; hakem?: () => Seat }
 export class RoomManager {
  private rooms = new Map<string,Room>();
@@ -25,16 +25,17 @@ export class RoomManager {
   if (this.sessions.forSocket(socketId)) throw new Error('Leave your current room first.');
  }
  private name(value:string) {
-  const input = enterSchema.safeParse({name:value});
+  const input = nameSchema.safeParse(value);
   if(!input.success) throw new Error('Enter a name between 1 and 24 characters.');
-  return input.data.name;
- }
- create(socketId:string,name:string) {
+  return input.data;
+}
+ create(socketId:string,name:string,visibility:RoomVisibility='private') {
   this.available(socketId); const clean=this.name(name);
+  if(visibility!=='public' && visibility!=='private') throw new Error('Choose a valid room visibility.');
   if(this.rooms.size>=500) throw new Error('All rooms are busy. Please try again later.');
   let code=roomCode(); while(this.rooms.has(code)) code=roomCode();
   const session=this.sessions.issue(code,socketId);
-  const room:Room={code,revision:1,hostId:session.id,players:[{id:session.id,kind:'human',session,name:clean,seat:0,ready:false,disconnectedAt:null,seen:new Set()}],game:null,endedReason:null};
+  const room:Room={code,visibility,revision:1,hostId:session.id,players:[{id:session.id,kind:'human',session,name:clean,seat:0,ready:false,disconnectedAt:null,seen:new Set()}],game:null,endedReason:null};
   this.rooms.set(code,room);
   return this.entry(room,room.players[0] as HumanMember);
  }
@@ -48,7 +49,20 @@ export class RoomManager {
   const session=this.sessions.issue(code,socketId);
   const member:HumanMember={id:session.id,kind:'human',session,name:clean,seat,ready:false,disconnectedAt:null,seen:new Set()};
   room.players.push(member);room.revision++;
-  return this.entry(room,member);
+ return this.entry(room,member);
+}
+ publicTables():PublicTableSummary[] {
+  return [...this.rooms.values()]
+   .filter((room) => room.visibility === 'public')
+   .filter((room) => room.game === null && room.players.length < 4)
+   .filter((room) => room.players.some((player) => isHuman(player) && !!player.session.socketId))
+   .map((room) => ({
+    code: room.code,
+    hostName: room.players.find((player) => isHuman(player) && player.id === room.hostId)?.name ?? null,
+    occupiedSeats: room.players.length,
+    reconnectingSeats: room.players.filter((player) => isHuman(player) && !player.session.socketId).length,
+   }))
+   .sort((left, right) => right.occupiedSeats - left.occupiedSeats || left.code.localeCompare(right.code));
  }
  resume(socketId:string,credentials:Credentials) {
   const parsed=z.object({code:z.string().regex(/^[A-Z2-9]{6}$/),token:z.string().regex(/^[a-f0-9]{64}$/)}).strict().safeParse(credentials);
@@ -190,7 +204,7 @@ export class RoomManager {
  private view(room:Room,player:Member):RoomView {
   const game=room.game;
   const publicGame=game ? (()=>{const {hands,deck,...visible}=game;return {...visible,hand:hands[player.seat],legalCardIds:legalCards(game,player.seat).map(c=>c.id)};})() : null;
-  return structuredClone({code:room.code,revision:room.revision,selfId:player.id,selfSeat:player.seat,hostId:room.hostId,
+  return structuredClone({code:room.code,visibility:room.visibility,revision:room.revision,selfId:player.id,selfSeat:player.seat,hostId:room.hostId,
    players:room.players.map(p=>({id:p.id,name:p.name,seat:p.seat,kind:p.kind,...(p.kind==='bot' && p.replacedPlayerName!==undefined ? {replacedPlayerName:p.replacedPlayerName} : {}),connected:p.kind==='bot' || !!p.session.socketId,ready:p.ready,cardCount:game?.hands[p.seat].length ?? 0})),
    game:publicGame,pausedUntil:this.deadline(room),endedReason:room.endedReason});
  }

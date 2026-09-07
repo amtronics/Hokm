@@ -3,18 +3,78 @@ import { randomUUID } from 'node:crypto';
 import { RoomManager } from '../server/rooms';
 import { createDeck } from '../shared/rules';
 import type { Action } from '../shared/protocol';
-import type { RoomView } from '../shared/types';
-function setup() {
+import type { RoomView, RoomVisibility } from '../shared/types';
+function setup(visibility: RoomVisibility = 'private') {
  let now=1000;
  const manager=new RoomManager({ now:()=>now, deck:createDeck, hakem:()=>0 });
- const host=manager.create('s0','Amin');
+ const host=manager.create('s0','Amin',visibility);
  const players=[host,...[1,2,3].map(i=>manager.join('s'+i,'Player '+i,host.credentials.code))];
  const view=(socket='s0')=>manager.views(host.credentials.code).find(v=>v.socketId===socket)!.state;
  const act=(socket:string,action:Action)=>manager.command(socket,{...action,revision:view(socket).revision,requestId:randomUUID()});
  const start=()=>{for(let i=0;i<4;i++)act('s'+i,{type:'ready',ready:true});act('s0',{type:'start'});};
  return {manager,players,view,act,start,setNow:(value:number)=>{now=value;}};
 }
+
+function finishMatch(s: ReturnType<typeof setup>) {
+ let steps = 0;
+ while (s.view().game?.phase !== 'matchEnd' && steps++ < 1200) {
+  const game = s.view().game!;
+  if (game.phase === 'trump') s.act(`s${game.hakem}`, { type: 'trump', suit: 'clubs' });
+  else if (game.phase === 'handEnd') s.act('s0', { type: 'next' });
+  else {
+   const turn = s.view(`s${game.turn}`);
+   s.act(`s${game.turn}`, { type: 'play', cardId: turn.game!.legalCardIds[0] });
+  }
+ }
+ expect(steps).toBeLessThan(1200);
+}
 describe('Private multiplayer rooms',()=>{
+ it('lists only joinable public lobbies without exposing member or game state', () => {
+  const manager = new RoomManager();
+  const privateRoom = manager.create('private', 'Private Host');
+  const publicRoom = manager.create('public', 'Public Host', 'public');
+  manager.join('guest', 'Guest', publicRoom.credentials.code);
+
+  expect(manager.publicTables()).toEqual([{
+   code: publicRoom.credentials.code,
+   hostName: 'Public Host',
+   occupiedSeats: 2,
+   reconnectingSeats: 0,
+  }]);
+  expect(JSON.stringify(manager.publicTables())).not.toContain(privateRoom.credentials.code);
+  expect(JSON.stringify(manager.publicTables())).not.toContain(publicRoom.credentials.token);
+  expect(manager.views(publicRoom.credentials.code)[0].state.visibility).toBe('public');
+ });
+ it('sorts fuller public tables first and reserves disconnected lobby seats', () => {
+  let now = 1_000;
+  const manager = new RoomManager({ now: () => now });
+  const first = manager.create('a', 'A', 'public');
+  const second = manager.create('b', 'B', 'public');
+  manager.join('b2', 'B2', second.credentials.code);
+  manager.disconnect('b2');
+
+  expect(manager.publicTables().map((table) => [table.code, table.occupiedSeats, table.reconnectingSeats]))
+   .toEqual([[second.credentials.code, 2, 1], [first.credentials.code, 1, 0]]);
+  manager.disconnect('b');
+  expect(manager.publicTables().map((table) => table.code)).not.toContain(second.credentials.code);
+  now = 121_000;
+  manager.expire();
+  expect(manager.publicTables().map((table) => table.code)).not.toContain(second.credentials.code);
+ });
+ it('removes full and started rooms and restores a public lobby after rematch', () => {
+  const manager = new RoomManager({ deck: createDeck, hakem: () => 0 });
+  const host = manager.create('s0', 'Host', 'public');
+  for (let index = 1; index < 4; index += 1) manager.join(`s${index}`, `P${index}`, host.credentials.code);
+  expect(manager.publicTables()).toEqual([]);
+
+  const view = (socketId: string) => manager.views(host.credentials.code).find((item) => item.socketId === socketId)!.state;
+  const act = (socketId: string, action: Action) => manager.command(socketId, {
+   ...action, revision: view(socketId).revision, requestId: randomUUID(),
+  });
+  for (let index = 0; index < 4; index += 1) act(`s${index}`, { type: 'ready', ready: true });
+  act('s0', { type: 'start' });
+  expect(manager.publicTables()).toEqual([]);
+ });
  it('requires four ready connected people and restricts starting to the host',()=>{
   const s=setup(); expect(()=>s.act('s0',{type:'start'})).toThrow(/ready/i);
   for(let i=0;i<4;i++)s.act('s'+i,{type:'ready',ready:true});
@@ -109,18 +169,23 @@ describe('Private multiplayer rooms',()=>{
   expect(()=>s.manager.resume('back',s.players[0].credentials)).toThrow();
  });
  it('completes a full match with legal moves and resets ready status for a rematch',()=>{
-  const s=setup();s.start();let steps=0;
-  while(s.view().game?.phase!=='matchEnd' && steps++<1200){
-   const g=s.view().game!;
-   if(g.phase==='trump') s.act('s'+g.hakem,{type:'trump',suit:'clubs'});
-   else if(g.phase==='handEnd') s.act('s0',{type:'next'});
-   else {
-    const turn=s.view('s'+g.turn);const id=turn.game!.legalCardIds[0];expect(id).toBeTruthy();
-    s.act('s'+g.turn,{type:'play',cardId:id});
-   }
-  }
-  expect(steps).toBeLessThan(1200);
+  const s=setup();s.start();finishMatch(s);
   expect(Math.max(...s.view().game!.scores)).toBeGreaterThanOrEqual(7);
   const reset=s.act('s0',{type:'rematch'});expect(reset.game).toBeNull();expect(reset.players.every(p=>!p.ready)).toBe(true);
+ });
+ it('reopens a public table only after the host returns a completed match to the lobby', () => {
+  const s = setup('public');
+  s.start();
+  finishMatch(s);
+  expect(s.manager.publicTables()).toEqual([]);
+  s.act('s0', { type: 'rematch' });
+  expect(s.manager.publicTables()).toEqual([]);
+  s.manager.leave('s3');
+  expect(s.manager.publicTables()).toEqual([{
+   code: s.players[0].credentials.code,
+   hostName: 'Amin',
+   occupiedSeats: 3,
+   reconnectingSeats: 0,
+  }]);
  });
 });

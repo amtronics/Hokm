@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Server } from 'socket.io';
-import { enterSchema, type ClientEvents, type ServerEvents, type Reply } from '../shared/protocol';
+import { createSchema, joinSchema, type ClientEvents, type ServerEvents, type Reply } from '../shared/protocol';
 import { RoomManager } from './rooms';
 import { BotRunner } from './bot-runner';
 
@@ -55,12 +55,12 @@ export function createHokmServer(options: { botDelayMs?: number } = {}) {
    finally {if(oldCode && oldCode!==manager.roomCode(socket.id))publish(oldCode);}
   };
   socket.on('create',(input,ack)=>run(ack,()=>{
-   const parsed=enterSchema.omit({code:true}).safeParse(input);
+   const parsed=createSchema.safeParse(input);
    if(!parsed.success)throw new Error('Enter a name between 1 and 24 characters.');
-   return {ok:true,...manager.create(socket.id,parsed.data.name)};
+   return {ok:true,...manager.create(socket.id,parsed.data.name,parsed.data.visibility)};
   }));
   socket.on('join',(input,ack)=>run(ack,()=>{
-   const parsed=enterSchema.required({code:true}).safeParse(input);
+   const parsed=joinSchema.safeParse(input);
    if(!parsed.success)throw new Error('Enter a name and a six-character room code.');
    return {ok:true,...manager.join(socket.id,parsed.data.name,parsed.data.code)};
   }));

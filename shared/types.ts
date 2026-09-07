@@ -2,6 +2,13 @@ export const SUITS = ['clubs', 'diamonds', 'hearts', 'spades'] as const;
 export type Suit = typeof SUITS[number];
 export type Seat = 0 | 1 | 2 | 3;
 export type Team = 0 | 1;
+export type RoomVisibility = 'public' | 'private';
+export interface PublicTableSummary {
+  code: string;
+  hostName: string | null;
+  occupiedSeats: number;
+  reconnectingSeats: number;
+}
 export interface Card { id: string; suit: Suit; rank: number }
 export interface PlayedCard { seat: Seat; card: Card }
 export type GamePhase = 'trump' | 'playing' | 'handEnd' | 'matchEnd';
@@ -20,7 +27,7 @@ export interface PlayerView {
 }
 export interface GameView extends Omit<GameState, 'hands' | 'deck'> { hand: Card[]; legalCardIds: string[] }
 export interface RoomView {
-  code: string; revision: number; selfId: string; selfSeat: Seat; hostId: string;
+  code: string; visibility: RoomVisibility; revision: number; selfId: string; selfSeat: Seat; hostId: string;
   players: PlayerView[]; game: GameView | null; pausedUntil: number | null; endedReason: string | null;
 }
 

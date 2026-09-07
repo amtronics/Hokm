@@ -12,12 +12,21 @@ export const commandSchema = z.discriminatedUnion('type', [
 ]);
 export type Command = z.infer<typeof commandSchema>;
 export type Action = Command extends infer C ? C extends Command ? Omit<C, 'requestId' | 'revision'> : never : never;
-export const enterSchema = z.object({ name: z.string().trim().min(1).max(24), code: z.string().regex(/^[A-Z2-9]{6}$/).optional() }).strict();
+export const nameSchema = z.string().trim().min(1).max(24);
+export const createSchema = z.object({
+  name: nameSchema,
+  visibility: z.enum(['public', 'private']).optional(),
+}).strict();
+export const joinSchema = z.object({
+  name: nameSchema,
+  code: z.string().regex(/^[A-Z2-9]{6}$/),
+}).strict();
+export const discoveryRequestSchema = z.object({}).strict();
 export interface Credentials { code: string; token: string }
 export type Reply = { ok: true; credentials?: Credentials; state?: RoomView } | { ok: false; error: string };
 export interface ServerEvents { state: (state: RoomView) => void; replaced: () => void }
 export interface ClientEvents {
-  create: (input: { name: string }, ack: (reply: Reply) => void) => void;
+  create: (input: { name: string; visibility?: 'public' | 'private' }, ack: (reply: Reply) => void) => void;
   join: (input: { name: string; code: string }, ack: (reply: Reply) => void) => void;
   resume: (input: Credentials, ack: (reply: Reply) => void) => void;
   command: (input: Command, ack: (reply: Reply) => void) => void;
