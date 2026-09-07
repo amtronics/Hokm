@@ -3,11 +3,11 @@ import { io, type Socket } from 'socket.io-client';
 import { randomUUID } from 'node:crypto';
 import { createHokmServer } from '../server/index';
 import type { AddressInfo } from 'node:net';
-import type { Reply, Action } from '../shared/protocol';
-import type { RoomView } from '../shared/types';
+import type { Reply, Action, TablesReply } from '../shared/protocol';
+import type { PublicTableSummary, RoomView } from '../shared/types';
 let app:ReturnType<typeof createHokmServer>;let url:string;let clients:Socket[]=[];
-beforeEach(async()=>{app=createHokmServer();await new Promise<void>(resolve=>app.server.listen(0,'127.0.0.1',resolve));url='http://127.0.0.1:'+(app.server.address() as AddressInfo).port;});
-afterEach(async()=>{clients.forEach(s=>s.disconnect());clients=[];await app.close();});
+beforeEach(async()=>{app=createHokmServer({botDelayMs:1});await new Promise<void>(resolve=>app.server.listen(0,'127.0.0.1',resolve));url='http://127.0.0.1:'+(app.server.address() as AddressInfo).port;});
+afterEach(async()=>{clients.forEach(s=>s.disconnect());clients=[];await app.close();vi.restoreAllMocks();});
 async function connect(headers?:Record<string,string>) {
  const socket=io(url,{transports:['websocket'],reconnection:false,autoConnect:false,extraHeaders:headers});clients.push(socket);
  await new Promise<void>((resolve,reject)=>{socket.once('connect',resolve);socket.once('connect_error',reject);socket.connect();});return socket;
@@ -15,6 +15,11 @@ async function connect(headers?:Record<string,string>) {
 async function emit(socket:Socket,event:string,input?:unknown):Promise<Extract<Reply,{ok:true}>>{
  const reply:Reply=await socket.timeout(3000).emitWithAck(event,input);
  if(!reply.ok)throw new Error(reply.error);return reply;
+}
+async function watch(socket: Socket): Promise<PublicTableSummary[]> {
+ const reply: TablesReply = await socket.timeout(3000).emitWithAck('watchTables', {});
+ if (!reply.ok) throw new Error(reply.error);
+ return reply.tables;
 }
 describe('Real Socket.IO boundary',()=>{
  it('serves a health endpoint',async()=>{const response=await fetch(url+'/health');expect(response.status).toBe(200);expect(await response.json()).toEqual({ok:true});});
@@ -55,6 +60,120 @@ describe('Real Socket.IO boundary',()=>{
   const invalid:Reply=await socket.timeout(3000).emitWithAck('create',{name:' '});expect(invalid.ok).toBe(false);
   const unauthorized:Reply=await socket.timeout(3000).emitWithAck('command',{type:'start',revision:0,requestId:randomUUID()});expect(unauthorized.ok).toBe(false);
   expect((await emit(socket,'create',{name:'Valid'})).state?.players).toHaveLength(1);
+ });
+ it('sends public-table snapshots only to discovery subscribers', async () => {
+  const watcher = await connect();
+  const idle = await connect();
+  const host = await connect();
+  const watched: PublicTableSummary[][] = [];
+  const leaked: PublicTableSummary[][] = [];
+  watcher.on('tables', (tables) => watched.push(tables));
+  idle.on('tables', (tables) => leaked.push(tables));
+
+  expect(await watch(watcher)).toEqual([]);
+  const created = await emit(host, 'create', { name: 'Host', visibility: 'public' });
+  await vi.waitFor(() => expect(watched.at(-1)).toEqual([{
+   code: created.credentials!.code,
+   hostName: 'Host', occupiedSeats: 1, reconnectingSeats: 0,
+  }]));
+  expect(leaked).toEqual([]);
+  expect(JSON.stringify(watched)).not.toContain(created.credentials!.token);
+
+  const malformed: TablesReply = await watcher.timeout(3000).emitWithAck('watchTables', { extra: true });
+  expect(malformed).toEqual({ ok: false, error: 'Invalid discovery request.' });
+  await watcher.timeout(3000).emitWithAck('unwatchTables', {});
+  const count = watched.length;
+  await emit(await connect(), 'create', { name: 'Later', visibility: 'public' });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(watched).toHaveLength(count);
+ });
+ it('publishes occupancy and disconnect availability changes', async () => {
+  const watcher = await connect();
+  const host = await connect();
+  const guest = await connect();
+  const snapshots: PublicTableSummary[][] = [];
+  watcher.on('tables', (tables) => snapshots.push(tables));
+  await watch(watcher);
+  const created = await emit(host, 'create', { name: 'Host', visibility: 'public' });
+  await emit(guest, 'join', { name: 'Guest', code: created.credentials!.code });
+  await vi.waitFor(() => expect(snapshots.at(-1)?.[0].occupiedSeats).toBe(2));
+  guest.disconnect();
+  await vi.waitFor(() => expect(snapshots.at(-1)?.[0].reconnectingSeats).toBe(1));
+ });
+ it('removes a started table and restores it only after a completed match is rematched', async () => {
+  const watcher = await connect();
+  const host = await connect();
+  const snapshots: PublicTableSummary[][] = [];
+  let latest: RoomView | undefined;
+  watcher.on('tables', (tables) => snapshots.push(tables));
+  host.on('state', (state: RoomView) => { latest = state; });
+  await watch(watcher);
+  const created = await emit(host, 'create', { name: 'Host', visibility: 'public' });
+  let revision = created.state!.revision;
+  let actionCount = 0;
+  let rateWindowTime = Date.now();
+  const act = async (action: Action) => {
+   actionCount += 1;
+   if (actionCount % 45 === 0) {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(rateWindowTime += 11_000);
+    try {
+     expect(await host.timeout(3000).emitWithAck('unwatchTables', {})).toEqual({ ok: true });
+    } finally {
+     clock.mockRestore();
+    }
+   }
+   revision = latest?.revision ?? revision;
+   const reply = await emit(host, 'command', { ...action, requestId: randomUUID(), revision });
+   if (!latest || latest.revision < reply.state!.revision) latest = reply.state!;
+   revision = latest.revision;
+   return latest;
+  };
+  await vi.waitFor(() => expect(snapshots.at(-1)?.[0].code).toBe(created.credentials!.code));
+  await act({ type: 'ready', ready: true });
+  await act({ type: 'start', withBots: true });
+  await vi.waitFor(() => expect(snapshots.at(-1)).toEqual([]));
+
+  let steps = 0;
+  while (latest?.game?.phase !== 'matchEnd' && steps++ < 1200) {
+   const before = latest!.revision;
+   if (latest!.game!.phase === 'trump' && latest!.game!.hakem === latest!.selfSeat) {
+    await act({ type: 'trump', suit: 'clubs' });
+   } else if (latest!.game!.phase === 'handEnd') {
+    await act({ type: 'next' });
+   } else if (latest!.game!.phase === 'playing' && latest!.game!.turn === latest!.selfSeat) {
+    await act({ type: 'play', cardId: latest!.game!.legalCardIds[0] });
+   } else {
+    await vi.waitFor(() => expect(latest?.revision).toBeGreaterThan(before), { timeout: 3000 });
+    revision = latest!.revision;
+   }
+  }
+  expect(steps).toBeLessThan(1200);
+  expect(latest?.game?.phase).toBe('matchEnd');
+  expect(snapshots.at(-1)).toEqual([]);
+  await act({ type: 'rematch' });
+  await vi.waitFor(() => expect(snapshots.at(-1)?.[0]).toMatchObject({
+   code: created.credentials!.code, hostName: 'Host', occupiedSeats: 1, reconnectingSeats: 0,
+  }));
+ });
+ it('allows exactly one concurrent join for the final seat', async () => {
+  const sockets = await Promise.all([0, 1, 2, 3, 4].map(() => connect()));
+  const host = await emit(sockets[0], 'create', { name: 'Host', visibility: 'public' });
+  await emit(sockets[1], 'join', { name: 'One', code: host.credentials!.code });
+  await emit(sockets[2], 'join', { name: 'Two', code: host.credentials!.code });
+  const attempts: Reply[] = await Promise.all([3, 4].map((index) =>
+   sockets[index].timeout(3000).emitWithAck('join', { name: `Racer ${index}`, code: host.credentials!.code })));
+  expect(attempts.filter((reply) => reply.ok)).toHaveLength(1);
+  expect(attempts.filter((reply) => !reply.ok && /full/i.test(reply.error))).toHaveLength(1);
+ });
+ it('shares the per-socket action limit with discovery requests', async () => {
+  const watcher = await connect();
+  await emit(watcher, 'create', { name: 'Rate limited host' });
+  for (let count = 0; count < 59; count += 1) {
+   expect(await watcher.timeout(3000).emitWithAck('watchTables', {})).toMatchObject({ ok: true });
+  }
+  expect(await watcher.timeout(3000).emitWithAck('unwatchTables', {})).toEqual({
+   ok: false, error: 'Too many actions. Please wait a few seconds.',
+  });
  });
 });
 

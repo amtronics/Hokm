@@ -3,11 +3,12 @@ import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Server } from 'socket.io';
-import { createSchema, joinSchema, type ClientEvents, type ServerEvents, type Reply } from '../shared/protocol';
+import { createSchema, discoveryRequestSchema, joinSchema, type ClientEvents, type ServerEvents, type Reply } from '../shared/protocol';
 import { RoomManager } from './rooms';
 import { BotRunner } from './bot-runner';
 
 type Ack = (reply: Reply) => void;
+const TABLE_WATCHERS = 'public-table-watchers';
 export function createHokmServer(options: { botDelayMs?: number } = {}) {
  const app=express();
  app.disable('x-powered-by');
@@ -33,6 +34,14 @@ export function createHokmServer(options: { botDelayMs?: number } = {}) {
   },
  });
  const manager=new RoomManager();
+ let tablesFingerprint=JSON.stringify(manager.publicTables());
+ const publishTables=()=>{
+  const tables=manager.publicTables();
+  const fingerprint=JSON.stringify(tables);
+  if(fingerprint===tablesFingerprint)return;
+  tablesFingerprint=fingerprint;
+  io.to(TABLE_WATCHERS).emit('tables',tables);
+ };
  const publish=(code:string|null)=>{
   if(code) {
    for(const view of manager.views(code)) io.to(view.socketId).emit('state',view.state);
@@ -40,17 +49,20 @@ export function createHokmServer(options: { botDelayMs?: number } = {}) {
   }
  };
  const bots=new BotRunner(manager,publish,options.botDelayMs);
- const sweep=setInterval(()=>{for(const code of manager.expire())publish(code);},1000);
+ const sweep=setInterval(()=>{for(const code of manager.expire())publish(code);publishTables();},1000);
  sweep.unref();
  io.on('connection',socket=>{
   let windowStart=Date.now();let count=0;
+  const withinRateLimit=()=>{
+   if(Date.now()-windowStart>10_000){windowStart=Date.now();count=0;}
+   return ++count<=60;
+  };
   const run=(ack:Ack,action:()=>Extract<Reply,{ok:true}>)=>{
    // No acknowledgement means no action: malformed events cannot silently mutate a game.
    if(typeof ack!=='function') return;
-   if(Date.now()-windowStart>10000){windowStart=Date.now();count=0;}
-   if(++count>60){ack({ok:false,error:'Too many actions. Please wait a few seconds.'});return;}
+   if(!withinRateLimit()){ack({ok:false,error:'Too many actions. Please wait a few seconds.'});return;}
    const oldCode=manager.roomCode(socket.id);
-   try { const reply=action();publish(manager.roomCode(socket.id));ack(reply); }
+   try { const reply=action();publish(manager.roomCode(socket.id));publishTables();ack(reply); }
    catch(error) {ack({ok:false,error:error instanceof Error?error.message:'Unable to complete that action.'});}
    finally {if(oldCode && oldCode!==manager.roomCode(socket.id))publish(oldCode);}
   };
@@ -74,7 +86,23 @@ export function createHokmServer(options: { botDelayMs?: number } = {}) {
   }));
   socket.on('command',(input,ack)=>run(ack,()=>({ok:true,state:manager.command(socket.id,input)})));
   socket.on('leave',ack=>run(ack,()=>{manager.leave(socket.id);return {ok:true};}));
-  socket.on('disconnect',()=>{const code=manager.roomCode(socket.id);manager.disconnect(socket.id);publish(code);});
+  socket.on('watchTables',async(input,ack)=>{
+   if(typeof ack!=='function')return;
+   if(!withinRateLimit())return ack({ok:false,error:'Too many actions. Please wait a few seconds.'});
+   const parsed=discoveryRequestSchema.safeParse(input);
+   if(!parsed.success)return ack({ok:false,error:'Invalid discovery request.'});
+   await socket.join(TABLE_WATCHERS);
+   ack({ok:true,tables:manager.publicTables()});
+  });
+  socket.on('unwatchTables',async(input,ack)=>{
+   if(typeof ack!=='function')return;
+   if(!withinRateLimit())return ack({ok:false,error:'Too many actions. Please wait a few seconds.'});
+   const parsed=discoveryRequestSchema.safeParse(input);
+   if(!parsed.success)return ack({ok:false,error:'Invalid discovery request.'});
+   await socket.leave(TABLE_WATCHERS);
+   ack({ok:true});
+  });
+  socket.on('disconnect',()=>{const code=manager.roomCode(socket.id);manager.disconnect(socket.id);publish(code);publishTables();});
  });
  async function close() {
   clearInterval(sweep);

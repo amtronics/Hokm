@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { RoomView } from './types';
+import type { PublicTableSummary, RoomVisibility, RoomView } from './types';
 const envelope = { requestId: z.string().uuid(), revision: z.number().int().nonnegative() };
 export const commandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ready'), ready: z.boolean(), ...envelope }).strict(),
@@ -24,11 +24,21 @@ export const joinSchema = z.object({
 export const discoveryRequestSchema = z.object({}).strict();
 export interface Credentials { code: string; token: string }
 export type Reply = { ok: true; credentials?: Credentials; state?: RoomView } | { ok: false; error: string };
-export interface ServerEvents { state: (state: RoomView) => void; replaced: () => void }
+export type TablesReply =
+ | { ok: true; tables: PublicTableSummary[] }
+ | { ok: false; error: string };
+export type EmptyReply = { ok: true } | { ok: false; error: string };
+export interface ServerEvents {
+ state: (state: RoomView) => void;
+ replaced: () => void;
+ tables: (tables: PublicTableSummary[]) => void;
+}
 export interface ClientEvents {
-  create: (input: { name: string; visibility?: 'public' | 'private' }, ack: (reply: Reply) => void) => void;
+  create: (input: { name: string; visibility?: RoomVisibility }, ack: (reply: Reply) => void) => void;
   join: (input: { name: string; code: string }, ack: (reply: Reply) => void) => void;
   resume: (input: Credentials, ack: (reply: Reply) => void) => void;
   command: (input: Command, ack: (reply: Reply) => void) => void;
   leave: (ack: (reply: Reply) => void) => void;
+  watchTables: (input: Record<string, never>, ack: (reply: TablesReply) => void) => void;
+  unwatchTables: (input: Record<string, never>, ack: (reply: EmptyReply) => void) => void;
 }
