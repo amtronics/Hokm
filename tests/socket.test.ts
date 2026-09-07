@@ -87,6 +87,20 @@ describe('Real Socket.IO boundary',()=>{
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(watched).toHaveLength(count);
  });
+ it('returns a fresh full snapshot whenever a watcher resubscribes', async () => {
+  const watcher = await connect();
+  expect(await watch(watcher)).toEqual([]);
+  await watcher.timeout(3000).emitWithAck('unwatchTables', {});
+  const host = await connect();
+  const created = await emit(host, 'create', { name: 'Host', visibility: 'public' });
+
+  expect(await watch(watcher)).toEqual([{
+   code: created.credentials!.code,
+   hostName: 'Host',
+   occupiedSeats: 1,
+   reconnectingSeats: 0,
+  }]);
+ });
  it('publishes occupancy and disconnect availability changes', async () => {
   const watcher = await connect();
   const host = await connect();

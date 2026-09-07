@@ -2,10 +2,11 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Card as CardType, RoomView } from '../shared/types';
-import { App, ConnectionStatus } from '../src/App';
+import { App, ConnectionStatus, inviteCodeFromSearch } from '../src/App';
 import { Card } from '../src/Card';
 import { Hand } from '../src/Hand';
 import { Lobby } from '../src/Lobby';
+import { PublicTables } from '../src/PublicTables';
 import { Table } from '../src/Table';
 
 const aceOfSpades: CardType = { id: 'spades-14', suit: 'spades', rank: 14 };
@@ -45,7 +46,9 @@ describe('App', () => {
   it('renders accessible create and join controls on the home screen', () => {
     const html = renderToStaticMarkup(createElement(App));
 
-    expect(html).toContain('Create a private four-player room');
+    expect(html).toContain('Public');
+    expect(html).toContain('Private');
+    expect(html).toContain('Available public tables');
     expect(html).toContain('name="name"');
     expect(html).toContain('name="code"');
     expect(html).toContain('>Create room</button>');
@@ -63,6 +66,44 @@ describe('App', () => {
 
     expect(html).toContain('>Retry connection</button>');
     expect(html).toContain('Game actions are disabled while reconnecting.');
+  });
+
+  it('parses only valid six-character invite codes', () => {
+    expect(inviteCodeFromSearch('?room=abc234')).toBe('ABC234');
+    expect(inviteCodeFromSearch('?room=ABC10Z')).toBe('');
+    expect(inviteCodeFromSearch('?other=ABC234')).toBe('');
+  });
+});
+
+describe('PublicTables', () => {
+  const callbacks = {
+    onJoin: () => undefined,
+    onRefresh: () => undefined,
+    onCreatePublic: () => undefined,
+  };
+
+  it('renders available, reconnecting, empty and failed public-table states', () => {
+    const available = renderToStaticMarkup(createElement(PublicTables, {
+      tables: [{ code: 'ABC234', hostName: 'Amin', occupiedSeats: 2, reconnectingSeats: 1 }],
+      loading: false, error: null, disabled: false,
+      ...callbacks,
+    }));
+    expect(available).toContain('Amin');
+    expect(available).toContain('2 of 4 seats');
+    expect(available).toContain('1 reconnecting');
+    expect(available).toContain('aria-label="Join public table ABC234 hosted by Amin"');
+
+    const empty = renderToStaticMarkup(createElement(PublicTables, {
+      tables: [], loading: false, error: null, disabled: false,
+      ...callbacks,
+    }));
+    expect(empty).toContain('No public tables are waiting');
+
+    const failed = renderToStaticMarkup(createElement(PublicTables, {
+      tables: [], loading: false, error: 'Could not load public tables. Try again.', disabled: false,
+      ...callbacks,
+    }));
+    expect(failed).toContain('>Try again</button>');
   });
 });
 
@@ -89,9 +130,13 @@ describe('Lobby', () => {
       onCommand: () => undefined,
       onLeave: () => undefined,
       onCopyCode: () => undefined,
+      onCopyInviteLink: () => undefined,
     }));
 
     expect(html).toContain('Room ABC234');
+    expect(html).toContain('Private room');
+    expect(html).toContain('>Copy code</button>');
+    expect(html).toContain('>Copy invite link</button>');
     expect(html).toMatch(/>Start game<\/button>/);
     expect(html).not.toMatch(/<button[^>]*disabled[^>]*>Start game<\/button>/);
     expect(html).toContain('Seat 1');
@@ -108,9 +153,25 @@ describe('Lobby', () => {
       onCommand: () => undefined,
       onLeave: () => undefined,
       onCopyCode: () => undefined,
+      onCopyInviteLink: () => undefined,
     }));
 
     expect(html).toMatch(/<button[^>]*disabled[^>]*>Start game<\/button>/);
+  });
+
+  it('identifies a public lobby while retaining both share controls', () => {
+    const html = renderToStaticMarkup(createElement(Lobby, {
+      state: room({ visibility: 'public' }),
+      pending: false,
+      onCommand: () => undefined,
+      onLeave: () => undefined,
+      onCopyCode: () => undefined,
+      onCopyInviteLink: () => undefined,
+    }));
+
+    expect(html).toContain('Public table');
+    expect(html).toContain('>Copy code</button>');
+    expect(html).toContain('>Copy invite link</button>');
   });
 });
 
@@ -219,7 +280,7 @@ describe('graphical table', () => {
 });
 
 it('offers a ready host start-with-bots but blocks it for missing human readiness', () => {
- const render=(state:RoomView)=>renderToStaticMarkup(createElement(Lobby,{state,pending:false,onCommand:()=>undefined,onLeave:()=>undefined,onCopyCode:()=>undefined}));
+ const render=(state:RoomView)=>renderToStaticMarkup(createElement(Lobby,{state,pending:false,onCommand:()=>undefined,onLeave:()=>undefined,onCopyCode:()=>undefined,onCopyInviteLink:()=>undefined}));
  const state=room({players:room().players.slice(0,2)});
  expect(render(state)).toMatch(/<button(?![^>]*disabled)[^>]*>Start with bots<\/button>/);
  state.players[1]={...state.players[1],ready:false};

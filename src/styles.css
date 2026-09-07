@@ -38,6 +38,25 @@ h2 { margin-bottom: .65rem; font-size: 1.05rem; font-weight: 650; }
 .entry-forms label, .join-form label { display: grid; gap: .45rem; font-size: .85rem; font-weight: 650; }
 .entry-forms form > button { width: 100%; }
 .join-form { display: grid; gap: .75rem; padding-top: 1.2rem; border-top: 1px solid var(--line); }
+.visibility-choice { display: grid; gap: .55rem; margin: 0; padding: .9rem; border: 1px solid var(--line); border-radius: 10px; }
+.visibility-choice legend { padding: 0 .2rem; font-size: .85rem; font-weight: 650; }
+.visibility-choice p { margin: 0; color: var(--muted); font-size: .78rem; }
+.visibility-choice label { display: flex; align-items: center; gap: .55rem; font-size: .85rem; font-weight: 650; }
+.visibility-choice input[type="radio"] { width: 1.1rem; min-height: 1.1rem; margin: 0; accent-color: var(--felt); }
+.invite-notice { margin: 0; color: var(--felt); font-size: .82rem; font-weight: 650; }
+.public-tables { display: grid; gap: 1rem; grid-column: 1 / -1; padding: 1.5rem; border: 1px solid var(--line); border-radius: 20px; background: #fffdf8; box-shadow: 0 12px 40px #243b3208; }
+.public-tables-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.public-tables-heading h2, .public-tables-heading .eyebrow { margin-bottom: 0; }
+.public-tables-status { display: grid; gap: .75rem; margin: 0; padding: 1rem; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); background: #fffefa; }
+.public-tables-status p { margin: 0; }
+.public-tables-status button { width: fit-content; }
+.public-table-list { display: grid; gap: .7rem; margin: 0; padding: 0; list-style: none; }
+.public-table { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: .75rem; padding: .85rem 1rem; border: 1px solid var(--line); border-radius: 10px; background: #fffefa; }
+.public-table-details, .public-table-status { display: grid; min-width: 0; gap: .15rem; }
+.public-table-details strong { overflow-wrap: anywhere; }
+.public-table-details span, .public-table-status { color: var(--muted); font-size: .8rem; }
+.public-table-status { text-align: right; white-space: nowrap; }
+.room-share-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
 
 /* Scores and playing surface. */
 .scoreboard { display: grid; grid-template-columns: 1fr .7fr 1fr; border: 1px solid var(--line); border-radius: 14px; background: #fffdf7; overflow: hidden; }
@@ -143,6 +162,7 @@ button.card:hover:not(:disabled) { background: #fff4ce; box-shadow: 0 0 0 2px #a
   .home-cards .card { width: 75px; height: 110px; }
   .home-intro h1 { font-size: 4rem; }
   .entry-forms { padding: 1.5rem; }
+  .public-tables { grid-column: auto; }
   .felt-table { padding: 1rem; border-radius: 65px; grid-template-columns: minmax(75px, 1fr) minmax(174px, 1.6fr) minmax(75px, 1fr); gap: .4rem 0; }
   .trick-cards { grid-template-columns: repeat(3, 54px); grid-template-rows: repeat(3, 49px); }
   .trick-cards .card { width: 49px; height: 70px; }
@@ -158,6 +178,7 @@ button.card:hover:not(:disabled) { background: #fff4ce; box-shadow: 0 0 0 2px #a
   .room-header { gap: .5rem; }
   .room-header h1 { font-size: 1.9rem; }
   .room-header button { padding: .55rem .7rem; font-size: .78rem; }
+  .room-share-actions { width: 100%; }
   .scoreboard > div { padding: .6rem .25rem; }
   .scoreboard span { font-size: .64rem; }
   .team-score strong { font-size: 1.6rem; }
@@ -187,6 +208,11 @@ button.card:hover:not(:disabled) { background: #fff4ce; box-shadow: 0 0 0 2px #a
   .lobby-center strong { font-size: 1.05rem; }
   .lobby-center span { font-size: .6rem; }
   .actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .public-tables { padding: 1rem; }
+  .public-table { grid-template-columns: minmax(0, 1fr) auto; gap: .45rem .7rem; padding: .75rem; }
+  .public-table-details { grid-column: 1; }
+  .public-table-status { grid-column: 1; text-align: left; white-space: normal; }
+  .public-table > button { grid-area: 1 / 2 / 3 / 3; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }

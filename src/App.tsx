@@ -1,21 +1,41 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import { Lobby } from './Lobby';
+import { PublicTables } from './PublicTables';
 import { Table } from './Table';
 import { useGame } from './useGame';
 import { Card } from './Card';
+import type { RoomVisibility } from '../shared/types';
+
+export function inviteCodeFromSearch(search: string): string {
+  const code = new URLSearchParams(search).get('room')?.trim().toUpperCase() ?? '';
+  return /^[A-Z2-9]{6}$/.test(code) ? code : '';
+}
 
 export function App() {
   const game = useGame();
   const [name, setName] = useState('');
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(() =>
+    typeof window === 'undefined' ? '' : inviteCodeFromSearch(window.location.search));
+  const [visibility, setVisibility] = useState<RoomVisibility>('public');
+  const nameInputRef = useRef<HTMLInputElement>(null);
 
   const create = (event: FormEvent) => {
     event.preventDefault();
-    if (name.trim()) void game.createRoom(name);
+    if (name.trim()) void game.createRoom(name, visibility);
   };
   const join = (event: FormEvent) => {
     event.preventDefault();
     if (name.trim() && code.trim()) void game.joinRoom(name, code);
+  };
+  const joinPublicTable = (tableCode: string) => {
+    setCode(tableCode);
+    if (name.trim()) void game.joinRoom(name, tableCode);
+    else nameInputRef.current?.focus();
+  };
+  const createPublicTable = () => {
+    setVisibility('public');
+    nameInputRef.current?.focus();
+    nameInputRef.current?.select();
   };
 
   if (game.connection === 'replaced') {
@@ -34,7 +54,7 @@ export function App() {
       <>
         {game.state.game
           ? <Table state={game.state} pending={game.pending} disconnected={game.connection !== 'connected'} onCommand={(action) => void game.command(action)} onLeave={() => void game.leave()} />
-          : <Lobby state={game.state} pending={game.pending} onCommand={(action) => void game.command(action)} onLeave={() => void game.leave()} onCopyCode={() => void game.copyCode()} />}
+          : <Lobby state={game.state} pending={game.pending} onCommand={(action) => void game.command(action)} onLeave={() => void game.leave()} onCopyCode={() => void game.copyCode()} onCopyInviteLink={() => void game.copyInviteLink()} />}
         <ConnectionStatus error={game.error} notice={game.notice} connection={game.connection} onRetry={game.retryConnection} />
       </>
     );
@@ -60,6 +80,7 @@ export function App() {
         <label>
           Your name
           <input
+            ref={nameInputRef}
             name="name"
             autoComplete="nickname"
             maxLength={24}
@@ -70,10 +91,23 @@ export function App() {
         </label>
 
         <form onSubmit={create}>
+          <fieldset className="visibility-choice">
+            <legend>Room visibility</legend>
+            <p>Public tables appear in the browser. Private rooms stay available by code only.</p>
+            <label>
+              <input type="radio" name="visibility" value="public" checked={visibility === 'public'} onChange={() => setVisibility('public')} />
+              Public
+            </label>
+            <label>
+              <input type="radio" name="visibility" value="private" checked={visibility === 'private'} onChange={() => setVisibility('private')} />
+              Private
+            </label>
+          </fieldset>
           <button type="submit" disabled={game.pending || !name.trim() || game.connection !== 'connected'}>Create room</button>
         </form>
 
         <form className="join-form" onSubmit={join}>
+          {code && <p className="invite-notice">Join room {code}</p>}
           <label>
             Room code
             <input
@@ -91,6 +125,15 @@ export function App() {
           <button type="submit" disabled={game.pending || !name.trim() || code.trim().length !== 6 || game.connection !== 'connected'}>Join room</button>
         </form>
       </div>
+      <PublicTables
+        tables={game.tables}
+        loading={game.tablesLoading}
+        error={game.tablesError}
+        disabled={game.pending || game.connection !== 'connected'}
+        onJoin={joinPublicTable}
+        onRefresh={() => void game.refreshTables()}
+        onCreatePublic={createPublicTable}
+      />
       </div>
 
       <ConnectionStatus error={game.error} notice={game.notice} connection={game.connection} onRetry={game.retryConnection} />

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import type { Action, ClientEvents, Credentials, Reply, ServerEvents } from '../shared/protocol';
-import type { RoomView } from '../shared/types';
+import type { Action, ClientEvents, Credentials, EmptyReply, Reply, ServerEvents, TablesReply } from '../shared/protocol';
+import type { PublicTableSummary, RoomVisibility, RoomView } from '../shared/types';
 
 const STORAGE_KEY = 'hokm.credentials';
 const ACK_TIMEOUT_MS = 5_000;
@@ -41,6 +41,32 @@ function saveCredentials(credentials: Credentials | null): void {
   }
 }
 
+async function copyText(value: string): Promise<void> {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(value);
+    return;
+  }
+  const field = document.createElement('textarea');
+  field.value = value;
+  field.setAttribute('readonly', '');
+  field.style.position = 'fixed';
+  field.style.opacity = '0';
+  document.body.appendChild(field);
+  field.select();
+  const copied = document.execCommand('copy');
+  field.remove();
+  if (!copied) throw new Error('Copy unavailable');
+}
+
+function clearInviteFromUrl(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.history.replaceState({}, '', window.location.pathname || '/');
+  } catch {
+    // A browser history restriction must not invalidate an acknowledged room entry.
+  }
+}
+
 function requestId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
   const bytes = new Uint8Array(16);
@@ -53,11 +79,13 @@ function requestId(): string {
 }
 
 type SocketRequest =
-  | { event: 'create'; input: { name: string } }
+  | { event: 'create'; input: { name: string; visibility: RoomVisibility } }
   | { event: 'join'; input: { name: string; code: string } }
   | { event: 'resume'; input: Credentials }
   | { event: 'command'; input: Parameters<ClientEvents['command']>[0] }
   | { event: 'leave' };
+
+type DiscoveryEvent = 'watchTables' | 'unwatchTables';
 
 function emitWithTimeout(socket: GameSocket, request: SocketRequest, onLateReply?: (reply: Reply) => void): Promise<Reply> {
   return new Promise((resolve, reject) => {
@@ -91,17 +119,42 @@ function emitWithTimeout(socket: GameSocket, request: SocketRequest, onLateReply
   });
 }
 
+function emitDiscoveryWithTimeout(socket: GameSocket, event: DiscoveryEvent): Promise<TablesReply | EmptyReply> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error('The server did not confirm the request.'));
+    }, ACK_TIMEOUT_MS);
+    const ack = (reply: TablesReply | EmptyReply) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      resolve(reply);
+    };
+
+    if (event === 'watchTables') socket.emit('watchTables', {}, ack as (reply: TablesReply) => void);
+    else socket.emit('unwatchTables', {}, ack as (reply: EmptyReply) => void);
+  });
+}
+
 export interface GameController {
   state: RoomView | null;
   connection: ConnectionStatus;
   pending: boolean;
   error: string | null;
   notice: string | null;
-  createRoom: (name: string) => Promise<void>;
+  tables: PublicTableSummary[];
+  tablesLoading: boolean;
+  tablesError: string | null;
+  createRoom: (name: string, visibility: RoomVisibility) => Promise<void>;
   joinRoom: (name: string, code: string) => Promise<void>;
   command: (action: Action) => Promise<void>;
   leave: () => Promise<void>;
   copyCode: () => Promise<void>;
+  copyInviteLink: () => Promise<void>;
+  refreshTables: () => Promise<void>;
   retryConnection: () => void;
   returnHome: () => void;
 }
@@ -112,12 +165,16 @@ export function useGame(): GameController {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [tables, setTables] = useState<PublicTableSummary[]>([]);
+  const [tablesLoading, setTablesLoading] = useState(true);
+  const [tablesError, setTablesError] = useState<string | null>(null);
   const socketRef = useRef<GameSocket | null>(null);
   const stateRef = useRef<RoomView | null>(null);
   const credentialsRef = useRef<Credentials | null>(null);
   const replacedRef = useRef(false);
   const pendingRef = useRef(false);
   const lifecycleRef = useRef(0);
+  const watchingTablesRef = useRef(false);
 
   const mergeState = useCallback((incoming?: RoomView) => {
     if (!incoming) return;
@@ -135,6 +192,37 @@ export function useGame(): GameController {
     setState(null);
   }, []);
 
+  const refreshTables = useCallback(async () => {
+    const socket = socketRef.current;
+    if (!socket?.connected || stateRef.current || credentialsRef.current) return;
+    const generation = lifecycleRef.current;
+    setTablesLoading(true);
+    setTablesError(null);
+    try {
+      const reply = await emitDiscoveryWithTimeout(socket, 'watchTables');
+      if (generation !== lifecycleRef.current || stateRef.current) return;
+      if (!reply.ok || !('tables' in reply)) throw new Error(reply.ok ? 'Incomplete table response.' : reply.error);
+      watchingTablesRef.current = true;
+      setTables(reply.tables);
+    } catch {
+      if (generation === lifecycleRef.current) setTablesError('Could not load public tables. Try again.');
+    } finally {
+      if (generation === lifecycleRef.current) setTablesLoading(false);
+    }
+  }, []);
+
+  const stopWatchingTables = useCallback(async () => {
+    const socket = socketRef.current;
+    lifecycleRef.current += 1;
+    watchingTablesRef.current = false;
+    if (!socket?.connected) return;
+    try {
+      await emitDiscoveryWithTimeout(socket, 'unwatchTables');
+    } catch {
+      // The room operation remains authoritative even if discovery acknowledgement is delayed.
+    }
+  }, []);
+
   const resume = useCallback(async (credentials: Credentials, afterTimeout = false) => {
     const socket = socketRef.current;
     if (!socket?.connected || replacedRef.current) return 'skipped' as const;
@@ -145,6 +233,7 @@ export function useGame(): GameController {
         clearRoom();
         setConnection('connected');
         setError(`Could not restore room ${credentials.code}: ${reply.error}`);
+        void refreshTables();
         return 'invalid' as const;
       }
       mergeState(reply.state);
@@ -158,7 +247,7 @@ export function useGame(): GameController {
       socket.disconnect();
       return 'offline' as const;
     }
-  }, [clearRoom, mergeState]);
+  }, [clearRoom, mergeState, refreshTables]);
 
   useEffect(() => {
     const socket = getSocket();
@@ -169,9 +258,13 @@ export function useGame(): GameController {
       setError(null);
       const credentials = credentialsRef.current;
       if (credentials && !replacedRef.current) void resume(credentials);
-      else setConnection('connected');
+      else {
+        setConnection('connected');
+        void refreshTables();
+      }
     };
     const onDisconnect = () => {
+      watchingTablesRef.current = false;
       if (!replacedRef.current) {
         setConnection('disconnected');
         setNotice(null);
@@ -184,8 +277,13 @@ export function useGame(): GameController {
       }
     };
     const onState = (incoming: RoomView) => mergeState(incoming);
+    const onTables = (incoming: PublicTableSummary[]) => {
+      if (!watchingTablesRef.current || stateRef.current || credentialsRef.current) return;
+      setTables(incoming);
+    };
     const onReplaced = () => {
       lifecycleRef.current += 1;
+      watchingTablesRef.current = false;
       replacedRef.current = true;
       clearRoom();
       setConnection('replaced');
@@ -197,21 +295,24 @@ export function useGame(): GameController {
     socket.on('disconnect', onDisconnect);
     socket.on('connect_error', onConnectError);
     socket.on('state', onState);
+    socket.on('tables', onTables);
     socket.on('replaced', onReplaced);
     if (!socket.connected) socket.connect();
     else onConnect();
 
     return () => {
       lifecycleRef.current += 1;
+      watchingTablesRef.current = false;
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('connect_error', onConnectError);
       socket.off('state', onState);
+      socket.off('tables', onTables);
       socket.off('replaced', onReplaced);
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [clearRoom, mergeState, resume]);
+  }, [clearRoom, mergeState, refreshTables, resume]);
 
   const enter = useCallback(async (request: Extract<SocketRequest, { event: 'create' | 'join' }>) => {
     const socket = socketRef.current;
@@ -220,12 +321,18 @@ export function useGame(): GameController {
       return;
     }
     if (pendingRef.current) return;
+    await stopWatchingTables();
+    if (!socket.connected || socketRef.current !== socket) {
+      setError('Still connecting to the server. Please try again.');
+      return;
+    }
     pendingRef.current = true;
     const generation = lifecycleRef.current + 1;
     lifecycleRef.current = generation;
     setPending(true);
     setError(null);
     setNotice(null);
+    let entered = false;
     let receiveLateReply: (reply: Reply) => void = () => undefined;
     const lateReply = new Promise<Reply>((resolve) => { receiveLateReply = resolve; });
     const isCurrent = () => lifecycleRef.current === generation && socketRef.current === socket && !replacedRef.current;
@@ -245,6 +352,7 @@ export function useGame(): GameController {
         credentialsRef.current = reply.credentials;
         saveCredentials(reply.credentials);
         mergeState(reply.state);
+        clearInviteFromUrl();
         setConnection('connected');
         setError(null);
         return true;
@@ -252,7 +360,7 @@ export function useGame(): GameController {
     };
     try {
       const reply = await emitWithTimeout(socket, request, receiveLateReply);
-      accept(reply);
+      entered = accept(reply);
     } catch {
       if (!isCurrent()) return;
       setConnection('connecting');
@@ -263,7 +371,8 @@ export function useGame(): GameController {
       ]);
       if (!isCurrent()) return;
       if (reply) {
-        if (accept(reply)) setNotice('Room confirmed after a delayed response.');
+        entered = accept(reply);
+        if (entered) setNotice('Room confirmed after a delayed response.');
       } else {
         lifecycleRef.current += 1;
         clearRoom();
@@ -274,11 +383,12 @@ export function useGame(): GameController {
     } finally {
       pendingRef.current = false;
       setPending(false);
+      if (!entered && isCurrent()) void refreshTables();
     }
-  }, [clearRoom, mergeState]);
+  }, [clearRoom, mergeState, refreshTables, stopWatchingTables]);
 
-  const createRoom = useCallback(async (name: string) => {
-    await enter({ event: 'create', input: { name: name.trim() } });
+  const createRoom = useCallback(async (name: string, visibility: RoomVisibility) => {
+    await enter({ event: 'create', input: { name: name.trim(), visibility } });
   }, [enter]);
 
   const joinRoom = useCallback(async (name: string, code: string) => {
@@ -329,6 +439,7 @@ export function useGame(): GameController {
       else {
         clearRoom();
         setNotice('You left the room.');
+        void refreshTables();
       }
     } catch {
       setError('Leave confirmation is delayed. Checking your room membership.');
@@ -350,26 +461,28 @@ export function useGame(): GameController {
       pendingRef.current = false;
       setPending(false);
     }
-  }, [clearRoom, resume]);
+  }, [clearRoom, refreshTables, resume]);
 
   const copyCode = useCallback(async () => {
     const code = stateRef.current?.code;
     if (!code) return;
     try {
-      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(code);
-      else {
-        const field = document.createElement('textarea');
-        field.value = code;
-        field.setAttribute('readonly', '');
-        field.style.position = 'fixed';
-        field.style.opacity = '0';
-        document.body.appendChild(field);
-        field.select();
-        const copied = document.execCommand('copy');
-        field.remove();
-        if (!copied) throw new Error('Copy unavailable');
-      }
+      await copyText(code);
       setNotice(`Room code ${code} copied.`);
+      setError(null);
+    } catch {
+      setError(`Could not copy automatically. Room code: ${code}`);
+    }
+  }, []);
+
+  const copyInviteLink = useCallback(async () => {
+    const code = stateRef.current?.code;
+    if (!code) return;
+    const link = new URL(window.location.pathname || '/', window.location.origin);
+    link.searchParams.set('room', code);
+    try {
+      await copyText(link.toString());
+      setNotice(`Invite link for room ${code} copied.`);
       setError(null);
     } catch {
       setError(`Could not copy automatically. Room code: ${code}`);
@@ -378,6 +491,7 @@ export function useGame(): GameController {
 
   const returnHome = useCallback(() => {
     lifecycleRef.current += 1;
+    watchingTablesRef.current = false;
     replacedRef.current = false;
     clearRoom();
     setError(null);
@@ -386,8 +500,11 @@ export function useGame(): GameController {
     if (socket && !socket.connected) {
       setConnection('connecting');
       socket.connect();
-    } else setConnection('connected');
-  }, [clearRoom]);
+    } else {
+      setConnection('connected');
+      void refreshTables();
+    }
+  }, [clearRoom, refreshTables]);
 
   const retryConnection = useCallback(() => {
     const socket = socketRef.current;
@@ -399,5 +516,10 @@ export function useGame(): GameController {
     socket.connect();
   }, []);
 
-  return { state, connection, pending, error, notice, createRoom, joinRoom, command, leave, copyCode, retryConnection, returnHome };
+  return {
+    state, connection, pending, error, notice,
+    tables, tablesLoading, tablesError,
+    createRoom, joinRoom, command, leave, copyCode, copyInviteLink, refreshTables,
+    retryConnection, returnHome,
+  };
 }

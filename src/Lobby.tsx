@@ -8,9 +8,10 @@ export interface LobbyProps {
   onCommand: (action: Action) => void;
   onLeave: () => void;
   onCopyCode: () => void;
+  onCopyInviteLink: () => void;
 }
 
-export function Lobby({ state, pending, onCommand, onLeave, onCopyCode }: LobbyProps) {
+export function Lobby({ state, pending, onCommand, onLeave, onCopyCode, onCopyInviteLink }: LobbyProps) {
   const self = state.players.find((player) => player.id === state.selfId);
   const isHost = state.hostId === state.selfId;
   const humansReady = state.players.length > 0
@@ -22,10 +23,13 @@ export function Lobby({ state, pending, onCommand, onLeave, onCopyCode }: LobbyP
     <main className="shell shell--lobby">
       <header className="room-header">
         <div>
-          <p className="eyebrow">Private room</p>
+          <p className="eyebrow">{state.visibility === 'public' ? 'Public table' : 'Private room'}</p>
           <h1>Room {state.code}</h1>
         </div>
-        <button type="button" className="secondary" onClick={onCopyCode}>Copy code</button>
+        <div className="room-share-actions">
+          <button type="button" className="secondary" onClick={onCopyCode}>Copy code</button>
+          <button type="button" className="secondary" onClick={onCopyInviteLink}>Copy invite link</button>
+        </div>
       </header>
 
       {state.endedReason && <p className="notice notice--error" role="alert">{state.endedReason}</p>}
