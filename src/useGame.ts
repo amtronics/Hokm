@@ -173,7 +173,9 @@ export function useGame(): GameController {
   const credentialsRef = useRef<Credentials | null>(null);
   const replacedRef = useRef(false);
   const pendingRef = useRef(false);
+  const entryOperationRef = useRef(0);
   const lifecycleRef = useRef(0);
+  const discoveryRequestRef = useRef(0);
   const watchingTablesRef = useRef(false);
 
   const mergeState = useCallback((incoming?: RoomView) => {
@@ -195,25 +197,33 @@ export function useGame(): GameController {
   const refreshTables = useCallback(async () => {
     const socket = socketRef.current;
     if (!socket?.connected || stateRef.current || credentialsRef.current) return;
-    const generation = lifecycleRef.current;
+    const lifecycleGeneration = lifecycleRef.current;
+    const request = discoveryRequestRef.current + 1;
+    discoveryRequestRef.current = request;
+    const isCurrent = () => (
+      request === discoveryRequestRef.current
+      && lifecycleGeneration === lifecycleRef.current
+      && socketRef.current === socket
+      && !stateRef.current
+    );
     setTablesLoading(true);
     setTablesError(null);
     try {
       const reply = await emitDiscoveryWithTimeout(socket, 'watchTables');
-      if (generation !== lifecycleRef.current || stateRef.current) return;
+      if (!isCurrent()) return;
       if (!reply.ok || !('tables' in reply)) throw new Error(reply.ok ? 'Incomplete table response.' : reply.error);
       watchingTablesRef.current = true;
       setTables(reply.tables);
     } catch {
-      if (generation === lifecycleRef.current) setTablesError('Could not load public tables. Try again.');
+      if (isCurrent()) setTablesError('Could not load public tables. Try again.');
     } finally {
-      if (generation === lifecycleRef.current) setTablesLoading(false);
+      if (isCurrent()) setTablesLoading(false);
     }
   }, []);
 
   const stopWatchingTables = useCallback(async () => {
     const socket = socketRef.current;
-    lifecycleRef.current += 1;
+    discoveryRequestRef.current += 1;
     watchingTablesRef.current = false;
     if (!socket?.connected) return;
     try {
@@ -264,7 +274,9 @@ export function useGame(): GameController {
       }
     };
     const onDisconnect = () => {
+      discoveryRequestRef.current += 1;
       watchingTablesRef.current = false;
+      setTablesLoading(false);
       if (!replacedRef.current) {
         setConnection('disconnected');
         setNotice(null);
@@ -283,6 +295,7 @@ export function useGame(): GameController {
     };
     const onReplaced = () => {
       lifecycleRef.current += 1;
+      discoveryRequestRef.current += 1;
       watchingTablesRef.current = false;
       replacedRef.current = true;
       clearRoom();
@@ -302,6 +315,7 @@ export function useGame(): GameController {
 
     return () => {
       lifecycleRef.current += 1;
+      discoveryRequestRef.current += 1;
       watchingTablesRef.current = false;
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
@@ -321,21 +335,18 @@ export function useGame(): GameController {
       return;
     }
     if (pendingRef.current) return;
-    await stopWatchingTables();
-    if (!socket.connected || socketRef.current !== socket) {
-      setError('Still connecting to the server. Please try again.');
-      return;
-    }
     pendingRef.current = true;
+    const operation = entryOperationRef.current + 1;
+    entryOperationRef.current = operation;
     const generation = lifecycleRef.current + 1;
     lifecycleRef.current = generation;
     setPending(true);
     setError(null);
     setNotice(null);
     let entered = false;
+    const isCurrent = () => lifecycleRef.current === generation && socketRef.current === socket && !replacedRef.current;
     let receiveLateReply: (reply: Reply) => void = () => undefined;
     const lateReply = new Promise<Reply>((resolve) => { receiveLateReply = resolve; });
-    const isCurrent = () => lifecycleRef.current === generation && socketRef.current === socket && !replacedRef.current;
     const accept = (reply: Reply) => {
       if (!isCurrent()) return false;
       if (!reply.ok) {
@@ -359,6 +370,11 @@ export function useGame(): GameController {
       }
     };
     try {
+      await stopWatchingTables();
+      if (!socket.connected || socketRef.current !== socket) {
+        setError('Still connecting to the server. Please try again.');
+        return;
+      }
       const reply = await emitWithTimeout(socket, request, receiveLateReply);
       entered = accept(reply);
     } catch {
@@ -381,9 +397,11 @@ export function useGame(): GameController {
         setError('The server never confirmed the room request. Retry the connection, then create or join again.');
       }
     } finally {
-      pendingRef.current = false;
-      setPending(false);
-      if (!entered && isCurrent()) void refreshTables();
+      if (entryOperationRef.current === operation) {
+        pendingRef.current = false;
+        setPending(false);
+        if (!entered && isCurrent()) void refreshTables();
+      }
     }
   }, [clearRoom, mergeState, refreshTables, stopWatchingTables]);
 
@@ -491,6 +509,7 @@ export function useGame(): GameController {
 
   const returnHome = useCallback(() => {
     lifecycleRef.current += 1;
+    discoveryRequestRef.current += 1;
     watchingTablesRef.current = false;
     replacedRef.current = false;
     clearRoom();
