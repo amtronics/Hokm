@@ -82,4 +82,4 @@ The tactical policy won 82.3% of hands against the previous lowest-legal-card bo
 
 Moves are spaced by 600ms by default. Server integrations can configure the delay through createHokmServer({ botDelayMs }); it is not a client-controlled setting. Bots pause whenever a human is reconnecting. The human host still chooses Next hand and Play again.
 
-Returning to the lobby removes all bots, including takeover bots, and resets human readiness. The remaining human host still advances hands and chooses Play again. Departures after the match has finished preserve the result until the remaining host returns to the lobby. Mid-match human admission, reclaiming bot seats and public hosting remain separate future work.
+Returning to the lobby removes all bots, including takeover bots, and resets human readiness. The remaining human host still advances hands and chooses Play again. Departures after the match has finished preserve the result until the remaining host returns to the lobby. Mid-match human admission, reclaiming bot seats and public deployment remain separate future work.
