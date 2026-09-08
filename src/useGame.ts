@@ -119,7 +119,7 @@ function emitWithTimeout(socket: GameSocket, request: SocketRequest, onLateReply
   });
 }
 
-function emitDiscoveryWithTimeout(socket: GameSocket, event: DiscoveryEvent): Promise<TablesReply | EmptyReply> {
+function emitDiscoveryWithTimeout(socket: GameSocket, event: DiscoveryEvent, onReply?: (reply: TablesReply | EmptyReply) => void): Promise<TablesReply | EmptyReply> {
   return new Promise((resolve, reject) => {
     let settled = false;
     const timer = window.setTimeout(() => {
@@ -131,6 +131,7 @@ function emitDiscoveryWithTimeout(socket: GameSocket, event: DiscoveryEvent): Pr
       if (settled) return;
       settled = true;
       window.clearTimeout(timer);
+      onReply?.(reply);
       resolve(reply);
     };
 
@@ -174,6 +175,7 @@ export function useGame(): GameController {
   const replacedRef = useRef(false);
   const pendingRef = useRef(false);
   const entryOperationRef = useRef(0);
+  const enteringRef = useRef(false);
   const lifecycleRef = useRef(0);
   const discoveryRequestRef = useRef(0);
   const watchingTablesRef = useRef(false);
@@ -196,7 +198,7 @@ export function useGame(): GameController {
 
   const refreshTables = useCallback(async () => {
     const socket = socketRef.current;
-    if (!socket?.connected || stateRef.current || credentialsRef.current) return;
+    if (!socket?.connected || stateRef.current || credentialsRef.current || enteringRef.current) return;
     const lifecycleGeneration = lifecycleRef.current;
     const request = discoveryRequestRef.current + 1;
     discoveryRequestRef.current = request;
@@ -209,11 +211,14 @@ export function useGame(): GameController {
     setTablesLoading(true);
     setTablesError(null);
     try {
-      const reply = await emitDiscoveryWithTimeout(socket, 'watchTables');
+      const reply = await emitDiscoveryWithTimeout(socket, 'watchTables', (snapshot) => {
+        if (!isCurrent() || !snapshot.ok || !('tables' in snapshot)) return;
+        // Apply in packet order, before later live events or promise continuations.
+        watchingTablesRef.current = true;
+        setTables(snapshot.tables);
+      });
       if (!isCurrent()) return;
       if (!reply.ok || !('tables' in reply)) throw new Error(reply.ok ? 'Incomplete table response.' : reply.error);
-      watchingTablesRef.current = true;
-      setTables(reply.tables);
     } catch {
       if (isCurrent()) setTablesError('Could not load public tables. Try again.');
     } finally {
@@ -336,6 +341,7 @@ export function useGame(): GameController {
     }
     if (pendingRef.current) return;
     pendingRef.current = true;
+    enteringRef.current = true;
     const operation = entryOperationRef.current + 1;
     entryOperationRef.current = operation;
     const generation = lifecycleRef.current + 1;
@@ -371,6 +377,7 @@ export function useGame(): GameController {
     };
     try {
       await stopWatchingTables();
+      if (!isCurrent()) return;
       if (!socket.connected || socketRef.current !== socket) {
         setError('Still connecting to the server. Please try again.');
         return;
@@ -398,9 +405,10 @@ export function useGame(): GameController {
       }
     } finally {
       if (entryOperationRef.current === operation) {
+        enteringRef.current = false;
         pendingRef.current = false;
         setPending(false);
-        if (!entered && isCurrent()) void refreshTables();
+        if (!entered && !replacedRef.current) void refreshTables();
       }
     }
   }, [clearRoom, mergeState, refreshTables, stopWatchingTables]);

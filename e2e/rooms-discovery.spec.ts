@@ -90,6 +90,22 @@ test('visitors discover a public table while private tables stay unlisted but ac
     await invitee.getByRole('button', { name: 'Join room', exact: true }).click();
     await expect(invitee.getByText('Private room', { exact: true })).toBeVisible();
     expect(new URL(invitee.url()).search).toBe('');
+    await invitee.getByRole('button', { name: 'Leave room', exact: true }).click();
+    await expect(invitee.getByRole('heading', { name: 'Hokm', exact: true })).toBeVisible();
+    await expect(invitee.getByRole('textbox', { name: 'Room code', exact: true })).toHaveValue('');
+    await expect(invitee.locator('.invite-notice')).toHaveCount(0);
+    await expect(invitee.getByRole('button', { name: 'Join room', exact: true })).toBeDisabled();
+
+    // A failed invitation stays editable until membership is acquired.
+    await privateHost.getByRole('button', { name: 'Leave room', exact: true }).click();
+    await expect(privateHost.getByRole('heading', { name: 'Hokm', exact: true })).toBeVisible();
+    await invitee.goto(`/?room=${privateCode}`);
+    await invitee.getByRole('textbox', { name: 'Your name', exact: true }).fill('Invitee');
+    await invitee.getByRole('button', { name: 'Join room', exact: true }).click();
+    await expect(invitee.locator('.notice--error')).toContainText(/not found/i);
+    await expect(invitee.getByRole('textbox', { name: 'Room code', exact: true })).toHaveValue(privateCode);
+    await expect(invitee.locator('.invite-notice')).toHaveText(`Join room ${privateCode}`);
+    expect(new URL(invitee.url()).searchParams.get('room')).toBe(privateCode);
   } finally {
     await Promise.all([publicHostContext.close(), privateHostContext.close(), visitorContext.close(), inviteeContext.close()]);
   }

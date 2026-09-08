@@ -101,6 +101,39 @@ describe('Real Socket.IO boundary',()=>{
    reconnectingSeats: 0,
   }]);
  });
+ it('does not publish unchanged public tables for ready actions or card plays', async () => {
+  const sockets = await Promise.all([0, 1, 2, 3].map(() => connect()));
+  const host = sockets[0];
+  const snapshots: PublicTableSummary[][] = [];
+  host.on('tables', (tables) => snapshots.push(tables));
+  await watch(host);
+  const created = await emit(host, 'create', { name: 'Host', visibility: 'public' });
+  let revision = created.state!.revision;
+  const act = async (seat: number, action: Action) => {
+   const reply = await emit(sockets[seat], 'command', { ...action, revision, requestId: randomUUID() });
+   revision = reply.state!.revision;
+   return reply.state!;
+  };
+  expect(snapshots).toHaveLength(1);
+  await act(0, { type: 'ready', ready: true });
+  await act(0, { type: 'ready', ready: false });
+  expect(snapshots).toHaveLength(1);
+
+  for (let seat = 1; seat < 4; seat += 1) {
+   const joined = await emit(sockets[seat], 'join', { name: `Guest ${seat}`, code: created.credentials!.code });
+   revision = joined.state!.revision;
+  }
+  // ACK on the subscriber's connection drains earlier publication packets.
+  expect(await watch(host)).toEqual([]);
+  expect(snapshots).toHaveLength(4);
+  for (let seat = 0; seat < 4; seat += 1) await act(seat, { type: 'ready', ready: true });
+  const started = await act(0, { type: 'start' });
+  const playing = await act(started.game!.hakem, { type: 'trump', suit: 'hearts' });
+  const played = await act(playing.selfSeat, { type: 'play', cardId: playing.game!.legalCardIds[0] });
+  expect(played.game!.trick).toHaveLength(1);
+  expect(await watch(host)).toEqual([]);
+  expect(snapshots).toHaveLength(4);
+ });
  it('publishes occupancy and disconnect availability changes', async () => {
   const watcher = await connect();
   const host = await connect();

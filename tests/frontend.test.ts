@@ -49,6 +49,7 @@ describe('App', () => {
     expect(html).toContain('Public');
     expect(html).toContain('Private');
     expect(html).toContain('Available public tables');
+    expect(html).toContain('Browse public tables, create a room, or join friends with a code or invite link.');
     expect(html).toContain('name="name"');
     expect(html).toContain('name="code"');
     expect(html).toContain('>Create room</button>');

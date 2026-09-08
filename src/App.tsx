@@ -1,4 +1,4 @@
-import { type FormEvent, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Lobby } from './Lobby';
 import { PublicTables } from './PublicTables';
 import { Table } from './Table';
@@ -18,6 +18,10 @@ export function App() {
     typeof window === 'undefined' ? '' : inviteCodeFromSearch(window.location.search));
   const [visibility, setVisibility] = useState<RoomVisibility>('public');
   const nameInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (game.state && !game.pending) setCode('');
+  }, [game.state?.code, game.pending]);
 
   const create = (event: FormEvent) => {
     event.preventDefault();
@@ -66,7 +70,7 @@ export function App() {
       <header className="home-intro">
         <p className="eyebrow">The classic Persian card game</p>
         <h1>Hokm</h1>
-        <p>Create a private four-player room or join friends with their six-character code.</p>
+        <p>Browse public tables, create a room, or join friends with a code or invite link.</p>
         <div className="home-cards" aria-hidden="true">
           <Card card={{ id: 'hearts-13', suit: 'hearts', rank: 13 }} readonly />
           <Card card={{ id: 'spades-14', suit: 'spades', rank: 14 }} readonly />

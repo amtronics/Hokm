@@ -196,6 +196,74 @@ afterEach(() => {
 });
 
 describe('useGame entry and discovery lifecycles', () => {
+  it.each(['initial', 'refresh'])('keeps the newer tables event decoded after the %s watch ACK', async (mode) => {
+    const watchAcks: Ack[] = [];
+    socketHarness.setOnEmit((event, _input, ack) => {
+      if (event === 'watchTables' && ack) watchAcks.push(ack);
+    });
+    const controller = await mountGame();
+    if (mode === 'refresh') {
+      watchAcks[0]({ ok: true, tables: [] });
+      await settle();
+      void controller.refreshTables();
+    }
+    const table = { code: 'ABC234', hostName: 'Host', occupiedSeats: 1, reconnectingSeats: 0 };
+    // Socket.IO can decode both packets before either promise continuation runs.
+    queueMicrotask(() => watchAcks.at(-1)!({ ok: true, tables: [table] }));
+    queueMicrotask(() => socketHarness.trigger('tables', [{ ...table, occupiedSeats: 2 }]));
+    await settle();
+    expect((runtime.current as GameController).tables[0].occupiedSeats).toBe(2);
+  });
+
+  it('lets a refresh ACK supersede tables events decoded before it', async () => {
+    const watchAcks: Ack[] = [];
+    socketHarness.setOnEmit((event, _input, ack) => {
+      if (event === 'watchTables' && ack) watchAcks.push(ack);
+    });
+    const controller = await mountGame();
+    watchAcks[0]({ ok: true, tables: [] });
+    await settle();
+    const refresh = controller.refreshTables();
+    const table = { code: 'ABC234', hostName: 'Host', occupiedSeats: 1, reconnectingSeats: 0 };
+    queueMicrotask(() => socketHarness.trigger('tables', [table]));
+    queueMicrotask(() => watchAcks[1]({ ok: true, tables: [{ ...table, occupiedSeats: 2 }] }));
+    await refresh;
+    expect((runtime.current as GameController).tables[0].occupiedSeats).toBe(2);
+  });
+
+  it.each(['success', 'failure', 'cancelled'])('handles reconnect during unsubscribe before %s entry', async (outcome) => {
+    socketHarness.setOnEmit((event, _input, ack) => {
+      if (event === 'watchTables') ack?.({ ok: true, tables: [] });
+      if (event === 'create') ack?.(outcome === 'failure'
+        ? { ok: false, error: 'Room unavailable.' }
+        : { ok: true, credentials: { code: 'ABC234', token: 'token' }, state: roomState });
+    });
+    const controller = await mountGame();
+    await settle();
+    const entry = controller.createRoom('Amin', 'public');
+    const [unwatchTimer] = timers.pendingIds();
+    socketHarness.socket.connected = false;
+    socketHarness.trigger('disconnect');
+    socketHarness.socket.connected = true;
+    socketHarness.trigger('connect');
+    if (outcome === 'cancelled') controller.returnHome();
+    timers.fire(unwatchTimer);
+    await entry;
+    await settle();
+    const events = socketHarness.emitted.map((message) => message.event);
+    expect(events).toEqual(outcome === 'success'
+      ? ['watchTables', 'unwatchTables', 'create']
+      : outcome === 'failure'
+        ? ['watchTables', 'unwatchTables', 'create', 'watchTables']
+        : ['watchTables', 'unwatchTables', 'watchTables']);
+    expect((runtime.current as GameController).state?.code ?? null).toBe(outcome === 'success' ? 'ABC234' : null);
+    expect((runtime.current as GameController).pending).toBe(false);
+    if (outcome !== 'success') {
+      socketHarness.trigger('tables', [{ code: 'NEW234', hostName: 'Host', occupiedSeats: 1, reconnectingSeats: 0 }]);
+      expect((runtime.current as GameController).tables[0].code).toBe('NEW234');
+    }
+  });
+
   it('keeps entry locked while an unsubscribe acknowledgement is delayed', async () => {
     const unwatchAcks: Ack[] = [];
     socketHarness.setOnEmit((event, _input, ack) => {
