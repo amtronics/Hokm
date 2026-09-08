@@ -109,6 +109,35 @@ describe('PublicTables', () => {
 });
 
 describe('Hand', () => {
+  it('renders suits in clubs, diamonds, spades, hearts order with descending ranks without changing the input', () => {
+    const cards: CardType[] = [
+      { id: 'hearts-14', suit: 'hearts', rank: 14 },
+      { id: 'clubs-2', suit: 'clubs', rank: 2 },
+      { id: 'spades-10', suit: 'spades', rank: 10 },
+      { id: 'diamonds-3', suit: 'diamonds', rank: 3 },
+      { id: 'clubs-12', suit: 'clubs', rank: 12 },
+      { id: 'clubs-14', suit: 'clubs', rank: 14 },
+      { id: 'hearts-2', suit: 'hearts', rank: 2 },
+      { id: 'clubs-10', suit: 'clubs', rank: 10 },
+      { id: 'diamonds-13', suit: 'diamonds', rank: 13 },
+      { id: 'clubs-11', suit: 'clubs', rank: 11 },
+      { id: 'spades-14', suit: 'spades', rank: 14 },
+      { id: 'clubs-13', suit: 'clubs', rank: 13 },
+      { id: 'clubs-9', suit: 'clubs', rank: 9 },
+    ];
+    const original = cards.map(card => ({ ...card }));
+    const html = renderToStaticMarkup(createElement(Hand, {
+      cards, legalCardIds: ['spades-14'], canPlay: true, pending: false,
+      onPlay: () => undefined,
+    }));
+
+    expect(cards).toEqual(original);
+    expect([...html.matchAll(/data-card-id="([^"]+)"/g)].map(match => match[1])).toEqual([
+      'clubs-14', 'clubs-13', 'clubs-12', 'clubs-11', 'clubs-10', 'clubs-9', 'clubs-2',
+      'diamonds-13', 'diamonds-3', 'spades-14', 'spades-10', 'hearts-14', 'hearts-2',
+    ]);
+  });
+
   it('enables only legal cards when it is the player turn', () => {
     const html = renderToStaticMarkup(createElement(Hand, {
       cards: [aceOfSpades, { id: 'hearts-13', suit: 'hearts', rank: 13 }],

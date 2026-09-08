@@ -25,7 +25,7 @@ Hakem chooses trump using their first five cards. Legal cards are enabled on you
 ## Graphical interface
 You sit at the bottom of the table, your partner sits opposite, and play moves anticlockwise through the opponent on your right. Played cards occupy the matching positions in the centre. Player badges identify the Hakem, bots and disconnected players; opponents reveal only their card counts. Team labels identify your side of the scoreboard.
 
-Green borders mark playable cards. The hand wraps into rows on phones so every card remains a separate touch target. The previous trick's winner stays visible; expand **View the four cards** to inspect it. Keyboard focus is visible and reduced-motion preferences disable decorative transitions. The lobby uses the same seating arrangement, including after swaps.
+Your hand is automatically grouped by Clubs, Diamonds, Spades, then Hearts, with each suit ordered from Ace down to 2, regardless of trump. Green borders mark playable cards. The hand wraps into rows on phones so every card remains a separate touch target. The previous trick's winner stays visible; expand **View the four cards** to inspect it. Keyboard focus is visible and reduced-motion preferences disable decorative transitions. The lobby uses the same seating arrangement, including after swaps.
 
 ## Connection behavior
 Reloading the same tab within two minutes restores its private seat and hand. Credentials stay in sessionStorage for that tab; keep that tab open. Another tab restoring the same credentials takes over the seat and disables the old connection. Storage-blocked browsers can play but cannot reliably recover after a reload.
