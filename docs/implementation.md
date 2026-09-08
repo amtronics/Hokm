@@ -58,5 +58,15 @@ Lobby departures still free seats and reset readiness without adding bots. At ha
 
 See docs/superpowers/plans/2026-09-07-bot-takeover.md for scope and checks, and verification.md for recorded results.
 
+## Public/private table discovery
+
+This milestone adds immutable `public` or `private` visibility at room creation. `RoomManager.publicTables()` computes the discovery projection from room state rather than exposing a `RoomView`. Each summary contains only the room code, nullable host name, occupied-seat count and reconnecting-seat count. It includes a public waiting lobby only when it has an empty seat and a connected human; private, full, running and completed rooms are absent. The existing authoritative `join` operation still checks room existence, game status, capacity and membership synchronously before allocating a seat, so discovery never reserves capacity and competing final-seat joins yield one success and one full-room response.
+
+`server/index.ts` places home-screen watchers in the Socket.IO `public-table-watchers` group. `watchTables` acknowledges the current full snapshot and `unwatchTables` removes the subscription. After relevant room changes, the server compares a JSON fingerprint before emitting `tables`, suppressing unchanged snapshots such as those caused by card play. Session restoration, regular state publication and bot scheduling remain on their existing paths.
+
+`useGame` holds discovery independently from private room state and game revisions: table list, loading state, request error, subscription generation and watcher status are not stored in `RoomView`. It restores stored credentials before subscribing, ignores late discovery replies, stops watching before entry and refreshes when returning home or reconnecting. Invite parsing accepts only a normalized six-character code from `/?room=ABC234`; it prefills rather than auto-joins, removes the query after successful entry, never contains a session token, and yields to an existing restored session.
+
+Deferred from the accepted specification: permanent website tables, automatic starts, quick-join matchmaking, accounts, rankings, chat, spectators, passwords, approval queues, moderation tools, custom table names, changing visibility after creation, humans taking over bots, persistent storage, multiple server instances and public deployment.
+
 ## Next milestone
-Mid-match human admission or reclaim policies, public hosting and persistent room recovery remain separate decisions.
+Mid-match human admission or reclaim policies remain separate decisions.

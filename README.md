@@ -1,5 +1,5 @@
 # Hokm
-A graphical, responsive four-seat Hokm game for phone and desktop browsers. Play with 1-4 humans; tactical server-side bots can fill empty seats. The felt table and cream playing cards use React and CSS, with no image downloads or additional graphics dependencies. No accounts or matchmaking.
+A graphical, responsive four-seat Hokm game for phone and desktop browsers. Play with 1-4 humans; tactical server-side bots can fill empty seats. The felt table and cream playing cards use React and CSS, with no image downloads or additional graphics dependencies. Players use guest nicknames; there are no accounts or matchmaking.
 
 ## Run locally
 Use Node.js 24 LTS and pnpm 10.32.1.
@@ -10,6 +10,13 @@ pnpm dev
 ```
 Open http://localhost:5173. The frontend proxies the multiplayer connection to port 3001.
 For phones on the same Wi-Fi, open the Network URL printed by Vite (the PC's LAN address with :5173). The PC must remain running and the network must permit connections. Internet play requires deployment; localhost links do not reach other households.
+
+## Public and private tables
+Choose **Public** (the default) to create a player-created table that visitors can browse. A public table is listed only while it is a waiting lobby with an empty seat and at least one connected human. **Private** rooms are unlisted, but anyone with the six-character code or a `/?room=ABC234` invite can join. Public tables also accept direct code and invite joins. Older clients that omit visibility create private rooms so their existing behavior remains safe.
+
+The table list is advisory, not a reservation: another visitor can take the final seat after it is shown and before Join completes. Disconnected lobby seats still count as occupied during the existing 120-second reconnect grace period. Running games and completed matches do not admit new humans. After the host chooses Play again, an eligible public room returns to the lobby and can reappear in discovery.
+
+Rooms, invitations and discovery are held only in server memory. Restarting the server removes them, so invitees must create or join a new room. Deployment still requires the existing single continuously running Node process; multiple instances do not share room or discovery state.
 
 Create a room with a nickname and share its six-character code. Each person joins in their own browser/tab. Select an empty seat or swap with another player in the lobby. Seats 1 and 3 are Team 1; seats 2 and 4 are Team 2. Everyone presses Ready; the host starts. Seat changes reset all readiness. With four humans, use Start game. With 1-3 humans, the host can choose Start with bots to fill empty seats. Every present human must be connected and ready; disconnected reserved seats are not replaced.
 
