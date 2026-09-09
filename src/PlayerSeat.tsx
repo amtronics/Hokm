@@ -16,9 +16,10 @@ export function PlayerSeat({ player, selfSeat, hakem, isTurn, cardCount }: Playe
   const team = teamForSeat(player.seat);
   return (
     <div className={`player player--${tablePosition(player.seat, selfSeat)} ${TEAM_CLASSES[team]}${isTurn ? ' player--turn' : ''}`} data-seat={player.seat}>
+      <span className="sr-only">{TEAM_NAMES[team]} team</span>
       <span className="player-avatar" aria-hidden="true">{player.name.slice(0, 1).toUpperCase()}</span>
       <strong>{player.name}{player.kind === 'bot' ? ' (bot)' : isSelf ? ' (you)' : ''}</strong>
-      <span className="player-team"><span className="team-dot" aria-hidden="true" />{TEAM_NAMES[team]}{partner ? ' · Partner' : ''}</span>
+      {partner && <span className="player-team">Partner</span>}
       <span className="player-count" aria-label={`${player.name}: ${cardCount} cards`}>
         {!isSelf && cardCount > 0 && <span className="card-back" aria-hidden="true" />}
         {cardCount} cards

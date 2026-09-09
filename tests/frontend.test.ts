@@ -6,6 +6,7 @@ import { App, ConnectionStatus, inviteCodeFromSearch } from '../src/App';
 import { Card } from '../src/Card';
 import { Hand } from '../src/Hand';
 import { Lobby } from '../src/Lobby';
+import { PlayerSeat } from '../src/PlayerSeat';
 import { filterPublicTables, PublicTables } from '../src/PublicTables';
 import { Table } from '../src/Table';
 
@@ -411,6 +412,29 @@ describe('graphical table', () => {
     const matchEnd = playing();
     matchEnd.game = { ...matchEnd.game!, phase: 'matchEnd', winner: 0 };
     expect(render(matchEnd)).toContain('Blue wins the match');
+  });
+});
+
+describe('PlayerSeat team treatment', () => {
+  it('uses the avatar ring for an opponent team without a visible colour label', () => {
+    const html = renderToStaticMarkup(createElement(PlayerSeat, {
+      player: room().players[1], selfSeat: 0, hakem: 0, isTurn: false, cardCount: 13,
+    }));
+
+    expect(html).toContain('class="player player--right team--orange"');
+    expect(html).toContain('<span class="sr-only">Orange team</span>');
+    expect(html).not.toContain('class="player-team"');
+    expect(html).not.toContain('class="team-dot"');
+  });
+
+  it('keeps the partner relationship visible without spelling out the team colour', () => {
+    const html = renderToStaticMarkup(createElement(PlayerSeat, {
+      player: room().players[2], selfSeat: 0, hakem: 0, isTurn: false, cardCount: 13,
+    }));
+
+    expect(html).toContain('<span class="sr-only">Blue team</span>');
+    expect(html).toContain('<span class="player-team">Partner</span>');
+    expect(html).not.toContain('class="team-dot"');
   });
 });
 
