@@ -1,0 +1,32 @@
+name: hokm
+
+services:
+  hokm:
+    image: ${HOKM_IMAGE:?HOKM_IMAGE must be set}
+    container_name: hokm
+    restart: unless-stopped
+    environment:
+      PORT: 3001
+      PUBLIC_ORIGIN: https://hokm.amintronics.uk
+    ports:
+      - "127.0.0.1:3001:3001"
+    stop_grace_period: 15s
+
+  caddy:
+    image: caddy:2.10.2-alpine
+    container_name: hokm-caddy
+    restart: unless-stopped
+    depends_on:
+      hokm:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,4 @@
+hokm.amintronics.uk {
+  encode zstd gzip
+  reverse_proxy hokm:3001
+}

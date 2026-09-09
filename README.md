@@ -64,7 +64,28 @@ Alternatively:
 docker build -t hokm .
 docker run --rm -p 3001:3001 hokm
 ```
-The image runs as the unprivileged node user. HTTPS termination belongs to the hosting platform/reverse proxy. The container build and local HTTP/WebSocket smoke check passed; a hosting account, public deployment and production URL are not configured.
+The image runs as the unprivileged node user. HTTPS termination belongs to the hosting platform/reverse proxy. The container build and local HTTP/WebSocket smoke check passed; the automated VPS deployment is documented below.
+
+### Automated VPS deployment
+
+Pushes to `main` deploy the verified image to `https://hokm.amintronics.uk`. The workflow in `.github/workflows/deploy.yml` runs the unit and integration tests, typecheck and production build, publishes commit-addressed and `main` images to GitHub Container Registry, and then connects to the VPS over SSH. Production deployments are serialized and the server restores the previously running image when either the container or public health check fails.
+
+The GitHub `production` environment requires these settings:
+
+- Secret `VPS_SSH_PRIVATE_KEY`: the dedicated Ed25519 deployment private key.
+- Secret `VPS_KNOWN_HOSTS`: the verified SSH host-key line for `79.72.94.102`.
+- Variable `VPS_HOST`: `79.72.94.102`.
+- Variable `VPS_USER`: `ubuntu`.
+
+The VPS stores `compose.yaml`, `Caddyfile` and `deploy.sh` in `/opt/hokm`. The Hokm container binds port 3001 only on loopback. A Caddy container in the same stack publishes ports 80 and 443, routes `hokm.amintronics.uk` internally to Hokm, and manages its TLS certificate. Do not run more than one Hokm container: active rooms are process-local. Every deployment or rollback restarts the process and therefore ends active rooms.
+
+To deploy a previously published image manually on the VPS:
+
+```sh
+HOKM_IMAGE=ghcr.io/amtronics/hokm:<full-commit-sha> /opt/hokm/deploy.sh
+```
+
+The same command performs a rollback when given the last known-good commit SHA. Confirm the result with `curl --fail https://hokm.amintronics.uk/health`.
 
 ## Structure
 - shared/rules.ts: pure game state transitions, separate from transport and UI.
