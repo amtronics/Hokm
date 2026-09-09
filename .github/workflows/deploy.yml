@@ -124,9 +124,9 @@ jobs:
           ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
             "$VPS_USER@$VPS_HOST" \
             "sudo install -d -o '$VPS_USER' -g '$VPS_USER' /opt/hokm && \
-             sudo install -m 0644 /tmp/compose.yaml /opt/hokm/compose.yaml && \
-             sudo install -m 0644 /tmp/Caddyfile /opt/hokm/Caddyfile && \
-             sudo install -m 0755 /tmp/deploy.sh /opt/hokm/deploy.sh"
+             sudo install -m 0644 /tmp/compose.yaml /opt/hokm/compose.yaml.next && \
+             sudo install -m 0644 /tmp/Caddyfile /opt/hokm/Caddyfile.next && \
+             sudo install -m 0755 /tmp/deploy.sh /opt/hokm/deploy.sh.next"
 
       - name: Deploy immutable image
         env:
@@ -135,7 +135,7 @@ jobs:
         run: |
           ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
             "$VPS_USER@$VPS_HOST" \
-            "HOKM_IMAGE='$IMAGE' HEALTH_URL='https://hokm.amintronics.uk/health' /opt/hokm/deploy.sh"
+            "HOKM_IMAGE='$IMAGE' HEALTH_URL='https://hokm.amintronics.uk/health' /opt/hokm/deploy.sh.next"
 
       - name: Remove VPS registry credentials
         if: always()
@@ -151,3 +151,31 @@ jobs:
         run: |
           printf '### Production deployment\n\n- Image: `%s`\n- URL: https://hokm.amintronics.uk\n' \
             "$IMAGE" >> "$GITHUB_STEP_SUMMARY"
+
+  promote-main-tag:
+    needs: deploy-production
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Reject a stale release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          main_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          test "$main_sha" = "$GITHUB_SHA"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Promote deployed image to main
+        run: docker buildx imagetools create --tag ghcr.io/amtronics/hokm:main "$IMAGE"

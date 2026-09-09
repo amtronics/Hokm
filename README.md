@@ -68,7 +68,7 @@ The image runs as the unprivileged node user. HTTPS termination belongs to the h
 
 ### Automated VPS deployment
 
-Pushes to `main` deploy the verified image to `https://hokm.amintronics.uk`. The workflow in `.github/workflows/deploy.yml` runs the unit and integration tests, deployment failure-path checks, typecheck and production build, publishes an immutable commit-addressed image to GitHub Container Registry, and then connects to the VPS over SSH. Production workflows are serialized, stale push runs are rejected, and the server restores the previously running image when either the container or public health check fails. Manual runs deploy only when dispatched from `main`.
+Pushes to `main` deploy the verified image to `https://hokm.amintronics.uk`. The workflow in `.github/workflows/deploy.yml` runs the unit and integration tests, deployment failure-path checks, typecheck and production build, publishes an immutable commit-addressed image to GitHub Container Registry, and then connects to the VPS over SSH. After a successful deployment it promotes that immutable image to the `main` tag. Production workflows are serialized, stale releases are rejected, and the server restores the previously running image and deployment bundle when either the container or public health check fails. Manual runs deploy only when dispatched from `main`.
 
 The GitHub `production` environment requires these settings:
 
@@ -79,7 +79,7 @@ The GitHub `production` environment requires these settings:
 
 Restrict the environment's deployment branches to `main`; this repository is configured that way. Add required reviewers if production changes need a second person's approval.
 
-The VPS stores `compose.yaml`, `Caddyfile` and `deploy.sh` in `/opt/hokm`. The Hokm container binds port 3001 only on loopback. A Caddy container in the same stack publishes ports 80 and 443, routes `hokm.amintronics.uk` internally to Hokm, and manages its TLS certificate. Do not run more than one Hokm container: active rooms are process-local. Every deployment or rollback restarts the process and therefore ends active rooms.
+The VPS stores `compose.yaml`, `Caddyfile` and `deploy.sh` in `/opt/hokm`. Each release uploads a `.next` bundle, validates it, and preserves the prior bundle until both internal and public health checks pass. The Hokm container binds port 3001 only on loopback. A Caddy container in the same stack publishes ports 80 and 443, routes `hokm.amintronics.uk` internally to Hokm, and manages its TLS certificate. Do not run more than one Hokm container: active rooms are process-local. Every deployment or rollback restarts the process and therefore ends active rooms.
 
 To deploy a previously published image manually on the VPS:
 

@@ -12,7 +12,12 @@ fail() {
 make_fakes() {
   case_dir="$1"
   mkdir -p "$case_dir/bin" "$case_dir/app"
-  : > "$case_dir/app/compose.yaml"
+  printf '%s\n' 'old-compose' > "$case_dir/app/compose.yaml"
+  printf '%s\n' 'old-caddy' > "$case_dir/app/Caddyfile"
+  printf '%s\n' 'old-deploy' > "$case_dir/app/deploy.sh"
+  printf '%s\n' 'new-compose' > "$case_dir/app/compose.yaml.next"
+  printf '%s\n' 'new-caddy' > "$case_dir/app/Caddyfile.next"
+  printf '%s\n' 'new-deploy' > "$case_dir/app/deploy.sh.next"
 
   cat > "$case_dir/bin/docker" <<'EOF'
 #!/bin/sh
@@ -24,6 +29,7 @@ if [ "$1" = inspect ]; then
 fi
 
 if [ "$1" = compose ] && [ "$2" = up ]; then
+  printf '%s\n' "${HOKM_IMAGE:-unset}" > "$FAKE_CURRENT_IMAGE"
   if [ "${HOKM_IMAGE:-}" = new-image ] && [ "${FAIL_NEW_UP:-0}" = 1 ]; then
     exit 1
   fi
@@ -39,6 +45,15 @@ last_argument=''
 for argument in "$@"; do
   last_argument="$argument"
 done
+if [ "$last_argument" = 'http://127.0.0.1:3001/health' ]; then
+  current_image="$(cat "$FAKE_CURRENT_IMAGE" 2>/dev/null || printf '%s' 'new-image')"
+  if [ "$current_image" = new-image ] && [ "${FAIL_INTERNAL_NEW:-0}" = 1 ]; then
+    exit 1
+  fi
+  if [ "$current_image" = old-image ] && [ "${FAIL_INTERNAL_OLD:-0}" = 1 ]; then
+    exit 1
+  fi
+fi
 if [ "$last_argument" = 'https://hokm.amintronics.uk/health' ] && [ "${FAIL_PUBLIC:-0}" = 1 ]; then
   exit 1
 fi
@@ -63,6 +78,7 @@ run_failure_case() {
   env PATH="$case_dir/bin:$PATH" \
     APP_DIR="$case_dir/app" \
     FAKE_DOCKER_LOG="$case_dir/docker.log" \
+    FAKE_CURRENT_IMAGE="$case_dir/current-image" \
     HOKM_IMAGE='new-image' \
     HEALTH_URL='https://hokm.amintronics.uk/health' \
     "$@" \
@@ -79,9 +95,27 @@ grep -F 'old-image|compose up -d --remove-orphans --force-recreate' \
   fail 'Compose update failure did not restore the previous image'
 
 run_failure_case public_failure env FAIL_PUBLIC=1
+grep -F 'compose.yaml.next' "$test_root/public_failure/docker.log" >/dev/null || \
+  fail 'staged Compose configuration was not validated before activation'
 grep -F 'old-image|compose up -d --remove-orphans --force-recreate' \
   "$test_root/public_failure/docker.log" >/dev/null || \
   fail 'public health failure did not restore the previous image'
+grep -Fx 'old-compose' "$test_root/public_failure/app/compose.yaml" >/dev/null || \
+  fail 'public health failure did not restore the previous Compose file'
+grep -Fx 'old-caddy' "$test_root/public_failure/app/Caddyfile" >/dev/null || \
+  fail 'public health failure did not restore the previous Caddyfile'
+grep -Fx 'old-deploy' "$test_root/public_failure/app/deploy.sh" >/dev/null || \
+  fail 'public health failure did not restore the previous deploy script'
+
+run_failure_case internal_failure env FAIL_INTERNAL_NEW=1
+grep -F 'old-image|compose up -d --remove-orphans --force-recreate' \
+  "$test_root/internal_failure/docker.log" >/dev/null || \
+  fail 'internal health failure did not restore the previous image'
+
+run_failure_case rollback_health_failure env FAIL_NEW_UP=1 FAIL_INTERNAL_OLD=1
+grep -F 'Rollback container did not become healthy.' \
+  "$test_root/rollback_health_failure/output.log" >/dev/null || \
+  fail 'unhealthy rollback container was not reported clearly'
 
 run_failure_case rollback_failure env FAIL_NEW_UP=1 FAIL_ROLLBACK=1
 grep -F 'Rollback failed while restoring old-image.' \

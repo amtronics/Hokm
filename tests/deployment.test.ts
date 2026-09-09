@@ -33,9 +33,10 @@ describe('production deployment', () => {
     const script = repositoryFile('deploy/deploy.sh');
 
     expect(script).toContain('docker inspect --format');
-    expect(script).toContain('docker compose config --quiet');
-    expect(script).toContain('docker compose pull');
-    expect(script).toContain('caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile');
+    expect(script).toContain('config --quiet');
+    expect(script).toContain('compose -f "$candidate_compose" pull');
+    expect(script).toContain('caddy validate');
+    expect(script).toContain('--config /etc/caddy/Caddyfile --adapter caddyfile');
     expect(script).toContain('if ! timeout 120 docker compose up -d --remove-orphans --force-recreate; then');
     expect(script).toContain('--connect-timeout 3 --max-time 5');
     expect(script).toContain('Public health check failed');
@@ -64,6 +65,7 @@ describe('production deployment', () => {
     expect(workflow).not.toContain('ssh-keyscan');
     expect(workflow).not.toContain('StrictHostKeyChecking=no');
     expect(workflow).toContain('StrictHostKeyChecking=yes');
-    expect(workflow).not.toContain('ghcr.io/amtronics/hokm:main');
+    expect(workflow).toContain('ghcr.io/amtronics/hokm:main');
+    expect(workflow).toContain('/opt/hokm/compose.yaml.next');
   });
 });
