@@ -106,6 +106,12 @@ grep -Fx 'old-caddy' "$test_root/public_failure/app/Caddyfile" >/dev/null || \
   fail 'public health failure did not restore the previous Caddyfile'
 grep -Fx 'old-deploy' "$test_root/public_failure/app/deploy.sh" >/dev/null || \
   fail 'public health failure did not restore the previous deploy script'
+grep -F 'Rollback did not restore the public health endpoint.' \
+  "$test_root/public_failure/output.log" >/dev/null || \
+  fail 'failed public health after rollback was not reported'
+grep -F 'Automatic rollback was incomplete; production needs manual attention.' \
+  "$test_root/public_failure/output.log" >/dev/null || \
+  fail 'incomplete public rollback did not request manual attention'
 
 run_failure_case internal_failure env FAIL_INTERNAL_NEW=1
 grep -F 'old-image|compose up -d --remove-orphans --force-recreate' \
@@ -123,6 +129,15 @@ grep -F 'Rollback failed while restoring old-image.' \
   fail 'rollback failure was not reported clearly'
 
 run_failure_case first_deployment_failure env FAIL_NEW_UP=1 NO_PREVIOUS_IMAGE=1
+grep -F 'new-image|compose down --remove-orphans' \
+  "$test_root/first_deployment_failure/docker.log" >/dev/null || \
+  fail 'failed first-deployment containers were not torn down'
+grep -Fx 'old-compose' "$test_root/first_deployment_failure/app/compose.yaml" >/dev/null || \
+  fail 'first-deployment cleanup did not restore the prior Compose file'
+grep -Fx 'old-caddy' "$test_root/first_deployment_failure/app/Caddyfile" >/dev/null || \
+  fail 'first-deployment cleanup did not restore the prior Caddyfile'
+grep -Fx 'old-deploy' "$test_root/first_deployment_failure/app/deploy.sh" >/dev/null || \
+  fail 'first-deployment cleanup did not restore the prior deploy script'
 grep -F 'The first deployment failed; there is no previous image to restore.' \
   "$test_root/first_deployment_failure/output.log" >/dev/null || \
   fail 'first-deployment failure did not explain that rollback is unavailable'

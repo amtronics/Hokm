@@ -118,13 +118,21 @@ wait_for_public_health() {
 }
 
 rollback() {
-  if ! restore_configuration; then
-    printf '%s\n' 'Rollback failed while restoring the previous deployment bundle.' >&2
+  if [ -z "$previous_image" ]; then
+    if ! timeout 120 docker compose down --remove-orphans; then
+      printf '%s\n' 'The failed first-deployment stack could not be stopped.' >&2
+      return 1
+    fi
+    if ! restore_configuration; then
+      printf '%s\n' 'The previous deployment files could not be restored after cleanup.' >&2
+      return 1
+    fi
+    printf '%s\n' 'The first deployment failed; there is no previous image to restore.' >&2
     return 1
   fi
 
-  if [ -z "$previous_image" ]; then
-    printf '%s\n' 'The first deployment failed; there is no previous image to restore.' >&2
+  if ! restore_configuration; then
+    printf '%s\n' 'Rollback failed while restoring the previous deployment bundle.' >&2
     return 1
   fi
 
