@@ -26,7 +26,7 @@ Disconnected lobby reservations count as occupied until removed by the existing 
 
 Public summaries contain only code, host display name (nullable when there is no host), occupied seat count and reconnecting seat count. Use a neutral Waiting for host label when needed. Never derive discovery by broadcasting a private RoomView. No hands, tokens, session identifiers, game state or private room summaries appear in discovery.
 
-Show loading, empty, connection-lost and request-failed states distinctly. Empty state offers Create public table. Disable entry actions while disconnected or pending. Keep failed joins on the home screen with a clear explanation and refresh availability. Clipboard failures leave the visible room code usable.
+Show loading, empty, connection-lost and request-failed states distinctly. The empty state reports that no public tables are waiting; room creation remains in the main entry form. Disable entry actions while disconnected or pending. Keep failed joins on the home screen with a clear explanation and refresh availability. Clipboard failures leave the visible room code usable.
 
 ## Server and client design
 Add a visibility type and minimal public summary type in shared/types.ts. Extend create validation separately from join validation in shared/protocol.ts; reject unsupported visibility values. Expose validated discovery subscribe/unsubscribe requests and a public table-list event through the existing socket connection.

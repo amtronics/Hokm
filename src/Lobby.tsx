@@ -1,6 +1,7 @@
 import type { Action } from '../shared/protocol';
 import type { RoomView, Seat } from '../shared/types';
 import { tablePosition } from './table-layout';
+import { TEAM_CLASSES, TEAM_NAMES, teamForSeat } from './teams';
 
 export interface LobbyProps {
   state: RoomView;
@@ -44,17 +45,18 @@ export function Lobby({ state, pending, onCommand, onLeave, onCopyCode, onCopyIn
           {([0, 1, 2, 3] as Seat[]).map((seat) => {
             const player = state.players.find((candidate) => candidate.seat === seat);
             const isSelf = player?.id === state.selfId;
+            const team = teamForSeat(seat);
             return (
               <button
                 type="button"
-                className={`seat seat--${tablePosition(seat, state.selfSeat)}${isSelf ? ' seat--self' : ''}`}
+                className={`seat seat--${tablePosition(seat, state.selfSeat)} ${TEAM_CLASSES[team]}${isSelf ? ' seat--self' : ''}`}
                 key={seat}
                 disabled={pending || isSelf}
                 onClick={() => onCommand({ type: 'seat', seat })}
                 aria-label={isSelf ? `Seat ${seat + 1}, ${player.name}, your seat` : player ? `Swap seats with ${player.name}` : `Move to empty seat ${seat + 1}`}
               >
                 <strong>Seat {seat + 1}</strong>
-                <span className="seat-team">Team {seat % 2 + 1}{!isSelf && seat % 2 === state.selfSeat % 2 ? ' · Partner' : ''}</span>
+                <span className="seat-team"><span className="team-dot" aria-hidden="true" />{TEAM_NAMES[team]}{!isSelf && team === teamForSeat(state.selfSeat) ? ' · Partner' : ''} · Seat {seat + 1}</span>
                 <span>{player ? `${player.name}${isSelf ? ' (you)' : ''}` : 'Empty'}</span>
                 {player && <span className="seat-ready">{player.connected ? (player.ready ? '✓ Ready' : 'Not ready') : 'Disconnected'}</span>}
               </button>

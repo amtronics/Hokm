@@ -1,8 +1,19 @@
 import { expect, test, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 import { io as connectSocket, type Socket } from 'socket.io-client';
+import { randomUUID } from 'node:crypto';
+
+async function issueBrowserCookie(): Promise<string> {
+  const response = await fetch(`http://127.0.0.1:3001/socket.io/?EIO=4&transport=polling&t=${randomUUID()}`);
+  await response.text();
+  const cookie = response.headers.get('set-cookie')?.match(/hokm-browser=[a-f0-9]{64}\.[a-f0-9]{64}/)?.[0];
+  if (!cookie) throw new Error('Socket.IO handshake did not issue a browser cookie.');
+  return cookie;
+}
 
 async function connectedSocket(): Promise<Socket> {
-  const socket = connectSocket('http://127.0.0.1:3001', { transports: ['websocket'], forceNew: true });
+  const socket = connectSocket('http://127.0.0.1:3001', {
+    transports: ['websocket'], forceNew: true, extraHeaders: { Cookie: await issueBrowserCookie() },
+  });
   await new Promise<void>((resolve, reject) => {
     socket.once('connect', resolve);
     socket.once('connect_error', reject);

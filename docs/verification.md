@@ -1,5 +1,11 @@
 # MVP verification
 
+## Play pacing verification — 9 September 2026
+
+- Full Vitest suite: 130/130 checks passed across 14 files. New pacing coverage verifies server rejection before release, the 600ms ordinary-card boundary, the 1.2-second completed-trick boundary, automatic socket publication, four-card centre rendering, and overlapping bot/pacing timers.
+- Targeted desktop Chromium flow passed with four isolated browser sessions. It observes no actionable player immediately after the first card, then observes all four cards and the resolving status before the previous-trick result appears.
+- Production Vite client and bundled Node server builds both passed.
+
 Verified on 7 September 2026 (local development session).
 
 ## Automated checks

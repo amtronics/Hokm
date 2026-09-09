@@ -1,18 +1,21 @@
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { createDeck } from '../shared/rules';
 import type { Card, Seat } from '../shared/types';
-export interface Session { token: string; id: string; code: string; socketId: string | null }
+export interface Session { token: string; id: string; browserId: string; code: string; socketId: string | null }
 export class Sessions {
  private tokens = new Map<string, Session>();
  private sockets = new Map<string, Session>();
- issue(code: string, socketId: string): Session {
+ private browsers = new Map<string, Session>();
+ issue(code: string, socketId: string, browserId: string = randomUUID()): Session {
   if (this.sockets.has(socketId)) throw new Error('Leave your current room first.');
-  const session = {token: randomBytes(32).toString('hex'), id: randomUUID(), code, socketId};
-  this.tokens.set(session.token,session); this.sockets.set(socketId,session);
+  if (this.browsers.has(browserId)) throw new Error('This browser already has a seat. Open that seat or leave it first.');
+  const session = {token: randomBytes(32).toString('hex'), id: randomUUID(), browserId, code, socketId};
+  this.tokens.set(session.token,session); this.sockets.set(socketId,session); this.browsers.set(browserId,session);
   return session;
  }
  forSocket(socketId: string) { return this.sockets.get(socketId); }
  forToken(token: string) { return this.tokens.get(token); }
+ forBrowser(browserId: string) { return this.browsers.get(browserId); }
  bind(session: Session, socketId: string): string | undefined {
   const occupied = this.sockets.get(socketId);
   if (occupied && occupied !== session) throw new Error('Leave your current room first.');
@@ -28,6 +31,7 @@ export class Sessions {
  revoke(session: Session) {
   if (session.socketId) this.sockets.delete(session.socketId);
   this.tokens.delete(session.token);
+  if (this.browsers.get(session.browserId) === session) this.browsers.delete(session.browserId);
  }
 }
 export function shuffledDeck(): Card[] {

@@ -6,10 +6,18 @@ import type { AddressInfo } from 'node:net';
 import type { Reply, Action, TablesReply } from '../shared/protocol';
 import type { PublicTableSummary, RoomView } from '../shared/types';
 let app:ReturnType<typeof createHokmServer>;let url:string;let clients:Socket[]=[];
-beforeEach(async()=>{app=createHokmServer({botDelayMs:1});await new Promise<void>(resolve=>app.server.listen(0,'127.0.0.1',resolve));url='http://127.0.0.1:'+(app.server.address() as AddressInfo).port;});
+beforeEach(async()=>{app=createHokmServer({botDelayMs:1,cardPauseMs:0,trickPauseMs:0});await new Promise<void>(resolve=>app.server.listen(0,'127.0.0.1',resolve));url='http://127.0.0.1:'+(app.server.address() as AddressInfo).port;});
 afterEach(async()=>{clients.forEach(s=>s.disconnect());clients=[];await app.close();vi.restoreAllMocks();});
-async function connect(headers?:Record<string,string>) {
- const socket=io(url,{transports:['websocket'],reconnection:false,autoConnect:false,extraHeaders:headers});clients.push(socket);
+async function issueBrowserCookie() {
+ const response=await fetch(`${url}/socket.io/?EIO=4&transport=polling&t=${randomUUID()}`);
+ await response.text();
+ const cookie=response.headers.get('set-cookie')?.match(/hokm-browser=[a-f0-9]{64}\.[a-f0-9]{64}/)?.[0];
+ if(!cookie)throw new Error('Socket.IO handshake did not issue a browser cookie.');
+ return cookie;
+}
+async function connect(headers?:Record<string,string>,withBrowserCookie=true) {
+ const extraHeaders=withBrowserCookie ? {Cookie:await issueBrowserCookie(),...headers} : headers;
+ const socket=io(url,{transports:['websocket'],reconnection:false,autoConnect:false,extraHeaders});clients.push(socket);
  await new Promise<void>((resolve,reject)=>{socket.once('connect',resolve);socket.once('connect_error',reject);socket.connect();});return socket;
 }
 async function emit(socket:Socket,event:string,input?:unknown):Promise<Extract<Reply,{ok:true}>>{
@@ -23,11 +31,82 @@ async function watch(socket: Socket): Promise<PublicTableSummary[]> {
 }
 describe('Real Socket.IO boundary',()=>{
  it('serves a health endpoint',async()=>{const response=await fetch(url+'/health');expect(response.status).toBe(200);expect(await response.json()).toEqual({ok:true});});
+ it('publishes an automatic release after the pause between human plays',async()=>{
+  await app.close();
+  app=createHokmServer({botDelayMs:1,cardPauseMs:300,trickPauseMs:600});
+  await new Promise<void>(resolve=>app.server.listen(0,'127.0.0.1',resolve));
+  url='http://127.0.0.1:'+(app.server.address() as AddressInfo).port;
+  const sockets=await Promise.all([0,1,2,3].map(()=>connect()));
+  const latest:(RoomView|undefined)[]=[];
+  sockets.forEach((socket,index)=>socket.on('state',(state:RoomView)=>{latest[index]=state;}));
+  const host=await emit(sockets[0],'create',{name:'Host'});let revision=host.state!.revision;
+  for(let seat=1;seat<4;seat++){const joined=await emit(sockets[seat],'join',{name:'P'+seat,code:host.credentials!.code});revision=joined.state!.revision;}
+  const act=async(seat:number,action:Action)=>{const reply=await emit(sockets[seat],'command',{...action,revision,requestId:randomUUID()});revision=reply.state!.revision;return reply.state!;};
+  for(let seat=0;seat<4;seat++)await act(seat,{type:'ready',ready:true});
+  const started=await act(0,{type:'start'});const playing=await act(started.game!.hakem,{type:'trump',suit:'clubs'});
+
+  const paused=await act(playing.game!.turn,{type:'play',cardId:playing.game!.legalCardIds[0]});
+
+  expect(paused.playPaused).toBe(true);
+  const next=paused.game!.turn;
+  await vi.waitFor(()=>expect(latest[next]?.revision).toBe(revision));
+  expect(latest[next]!.game!.legalCardIds).toEqual([]);
+  const early:Reply=await sockets[next].timeout(3000).emitWithAck('command',{type:'play',cardId:latest[next]!.game!.hand[0].id,revision,requestId:randomUUID()});
+  expect(early).toEqual({ok:false,error:'Wait for the brief pause between plays.'});
+  await vi.waitFor(()=>expect(latest[next]?.playPaused).toBe(false),{timeout:1_000});
+  expect(latest[next]!.revision).toBe(revision);
+ });
  it('rejects a foreign browser origin',async()=>{
   await expect(connect({Origin:'https://unrelated.example'})).rejects.toThrow();
  });
+ it('requires the issued browser cookie to return before creating a player',async()=>{
+  const unconfirmed=await connect(undefined,false);
+
+  const create:Reply=await unconfirmed.timeout(3000).emitWithAck('create',{name:'No cookie'});
+  expect(create).toEqual({ok:false,error:'Browser cookies are required to play. Enable cookies and reconnect.'});
+ });
+ it('rotates an unissued browser cookie before trusting it',async()=>{
+  const forged=await connect({Cookie:'hokm-browser='+'f'.repeat(64)});
+
+  const restore:Reply=await forged.timeout(3000).emitWithAck('resumeBrowser',{});
+  expect(restore).toEqual({ok:true,reconnect:true});
+  const create:Reply=await forged.timeout(3000).emitWithAck('create',{name:'Forged cookie'});
+  expect(create).toEqual({ok:false,error:'Browser cookies are required to play. Enable cookies and reconnect.'});
+ });
+ it('rejects token resume without the owning confirmed browser cookie',async()=>{
+  const ownerCookie={Cookie:await issueBrowserCookie()};
+  const owner=await connect(ownerCookie);
+  const created=await emit(owner,'create',{name:'Owner'});
+  owner.disconnect();
+
+  const unconfirmed=await connect(undefined,false);
+  const missingCookie:Reply=await unconfirmed.timeout(3000).emitWithAck('resume',created.credentials);
+  expect(missingCookie).toEqual({ok:false,error:'Browser cookies are required to play. Enable cookies and reconnect.'});
+
+  const otherBrowser=await connect({Cookie:await issueBrowserCookie()});
+  const wrongCookie:Reply=await otherBrowser.timeout(3000).emitWithAck('resume',created.credentials);
+  expect(wrongCookie).toEqual({ok:false,error:'This session belongs to a different browser.'});
+ });
+ it('restores one browser cookie to its existing seat and rejects a second identity',async()=>{
+  const cookie={Cookie:await issueBrowserCookie()};
+  const first=await connect(cookie);
+  const otherRoom=await connect({Cookie:await issueBrowserCookie()});
+  const secondTab=await connect(cookie);
+  const created=await emit(first,'create',{name:'Original'});
+  const destination=await emit(otherRoom,'create',{name:'Other'});
+
+  const duplicate:Reply=await secondTab.timeout(3000).emitWithAck('join',{name:'Alias',code:destination.credentials!.code});
+  expect(duplicate).toEqual({ok:false,error:'This browser already has a seat. Open that seat or leave it first.'});
+
+  const replaced=new Promise<void>(resolve=>first.once('replaced',resolve));
+  const restored=await emit(secondTab,'resumeBrowser',{});
+  expect(restored.state?.selfId).toBe(created.state?.selfId);
+  expect(restored.state?.players).toHaveLength(1);
+  await replaced;
+ });
  it('delivers personalized state to four people and recovers a disconnected seat',async()=>{
-  const sockets=await Promise.all([0,1,2,3].map(()=>connect()));
+  const browserCookies=await Promise.all([0,1,2,3].map(async()=>({Cookie:await issueBrowserCookie()})));
+  const sockets=await Promise.all(browserCookies.map(cookie=>connect(cookie)));
   const latest: (RoomView|undefined)[]=[];
   sockets.forEach((socket,i)=>socket.on('state',(state:RoomView)=>{latest[i]=state;}));
   const host=await emit(sockets[0],'create',{name:'Amin'});
@@ -50,7 +129,7 @@ describe('Real Socket.IO boundary',()=>{
   const beforeDisconnect=latest[1]!.game!.hand;
   sockets[1].disconnect();
   await vi.waitFor(()=>expect(latest[0]!.pausedUntil).not.toBeNull());
-  const back=await connect();const resumed=await emit(back,'resume',credentials[1]);
+  const back=await connect(browserCookies[1]);const resumed=await emit(back,'resume',credentials[1]);
   expect(resumed.state!.game!.hand).toEqual(beforeDisconnect);expect(resumed.state!.selfSeat).toBe(1);expect(resumed.state!.pausedUntil).toBeNull();
   const invalid:Reply=await back.timeout(3000).emitWithAck('command',{type:'play',cardId:99});
   expect(invalid.ok).toBe(false);

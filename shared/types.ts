@@ -28,7 +28,7 @@ export interface PlayerView {
 export interface GameView extends Omit<GameState, 'hands' | 'deck'> { hand: Card[]; legalCardIds: string[] }
 export interface RoomView {
   code: string; visibility: RoomVisibility; revision: number; selfId: string; selfSeat: Seat; hostId: string;
-  players: PlayerView[]; game: GameView | null; pausedUntil: number | null; endedReason: string | null;
+  players: PlayerView[]; game: GameView | null; pausedUntil: number | null; playPaused: boolean; endedReason: string | null;
 }
 
 /** A bot receives one private hand, legal moves and public game state only. */

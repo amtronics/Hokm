@@ -81,7 +81,12 @@ test('four players can swap partners, deal private hands, reload and play a tric
    expect(partner.y).toBeLessThan(Math.min(...positions.filter(p=>!p.partner).map(p=>p.y)));
    expect(Math.abs(self.x-partner.x)).toBeLessThan(2);
   }
-  for(let i=0;i<4;i++)await playOne(pages,i===0?'Enter':i===1?'Space':undefined);
+  for(let i=0;i<4;i++){
+   await playOne(pages,i===0?'Enter':i===1?'Space':undefined);
+   if(i===0)expect(await turnOwner(pages)).toBe(-1);
+  }
+  await expect(pages[0].getByText('Resolving trick…',{exact:true})).toBeVisible();
+  await expect(pages[0].locator('.current-trick .card')).toHaveCount(4);
   await expect(pages[0].getByText(/^Won by Player /)).toBeVisible();
   expect(errors).toEqual([]);
  } finally {await Promise.all(contexts.map(c=>c.close()));}

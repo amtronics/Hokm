@@ -4,6 +4,7 @@ import { Card } from './Card';
 import { Hand } from './Hand';
 import { PlayerSeat } from './PlayerSeat';
 import { tablePosition } from './table-layout';
+import { TEAM_CLASSES, TEAM_NAMES, teamForSeat } from './teams';
 
 const suitSymbols: Record<Suit, string> = {
   clubs: '\u2663',
@@ -26,9 +27,10 @@ function PlayerCards({ plays, state, spatial = false }: { plays: PlayedCard[]; s
     <div className={spatial ? 'trick-cards' : 'played-cards'}>
       {plays.map((play) => {
         const player = state.players.find((candidate) => candidate.seat === play.seat);
+        const teamClass = TEAM_CLASSES[teamForSeat(play.seat)];
         return (
-          <div className={`played-card${spatial ? ` played-card--${tablePosition(play.seat, state.selfSeat)}` : ''}`} data-seat={play.seat} key={`${play.seat}-${play.card.id}`}>
-            <span className={spatial ? 'sr-only' : undefined}>{player?.name ?? `Seat ${play.seat + 1}`}</span>
+          <div className={`played-card${spatial ? ` played-card--${tablePosition(play.seat, state.selfSeat)}` : ` ${teamClass}`}`} data-seat={play.seat} key={`${play.seat}-${play.card.id}`}>
+            <span className={spatial ? 'sr-only' : 'played-card-player'}>{!spatial && <span className="team-dot" aria-hidden="true" />}{player?.name ?? `Seat ${play.seat + 1}`}</span>
             <Card card={play.card} readonly />
           </div>
         );
@@ -42,11 +44,13 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
   if (!game) return null;
 
   const isHost = state.hostId === state.selfId;
-  const blocked = pending || disconnected || state.pausedUntil !== null || Boolean(state.endedReason);
+  const blocked = pending || disconnected || state.pausedUntil !== null || state.playPaused || Boolean(state.endedReason);
   const playerName = (seat: number) => state.players.find((player) => player.seat === seat)?.name ?? `Seat ${seat + 1}`;
   const activeGame = game.phase !== 'matchEnd';
   const takingTurns = !blocked && (game.phase === 'playing' || game.phase === 'trump');
   const yourTurn = takingTurns && game.turn === state.selfSeat;
+  const resolvingTrick = state.playPaused && game.trick.length === 0 && game.lastTrick !== null;
+  const currentPlays = resolvingTrick ? game.lastTrick!.plays : game.trick;
   const leave = () => {
     if (!activeGame || typeof window === 'undefined' || window.confirm('A bot will take over your seat. You cannot rejoin this match. Leave room?')) {
       onLeave();
@@ -73,14 +77,14 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
       {state.endedReason && <p className="notice notice--error" role="alert">{state.endedReason}</p>}
 
       <section className="scoreboard" aria-label="Game status">
-        <div className="team-score"><span>Team 1 · {state.selfSeat % 2 === 0 ? 'Your team' : 'Opponents'}</span><strong>{game.scores[0]} <small>points</small></strong><span>{game.tricks[0]} / 7 tricks</span></div>
+        <div className="team-score team--blue"><span><span className="team-dot" aria-hidden="true" />Blue · {state.selfSeat % 2 === 0 ? 'Your team' : 'Opponents'}</span><strong>{game.scores[0]} <small>points</small></strong><span>{game.tricks[0]} / 7 tricks</span></div>
         <div className="trump-status"><span>Trump</span><strong className={game.trump ? `suit--${game.trump}` : undefined}>{game.trump ? suitSymbols[game.trump] : '—'}</strong><span>{game.trump ?? 'Not chosen'}</span></div>
-        <div className="team-score"><span>Team 2 · {state.selfSeat % 2 === 1 ? 'Your team' : 'Opponents'}</span><strong>{game.scores[1]} <small>points</small></strong><span>{game.tricks[1]} / 7 tricks</span></div>
+        <div className="team-score team--orange"><span><span className="team-dot" aria-hidden="true" />Orange · {state.selfSeat % 2 === 1 ? 'Your team' : 'Opponents'}</span><strong>{game.scores[1]} <small>points</small></strong><span>{game.tricks[1]} / 7 tricks</span></div>
       </section>
 
-      <p className={`turn-notice${yourTurn ? ' turn-notice--yours' : ''}`} role="status">
+      {resolvingTrick ? <p className="turn-notice" role="status">Resolving trick…</p> : <p className={`turn-notice${yourTurn ? ' turn-notice--yours' : ''}`} role="status">
         {blocked ? (pending ? 'Sending your move…' : 'Play is paused') : game.phase === 'trump' ? (yourTurn ? 'Choose trump from your first five cards' : `${playerName(game.hakem)} is choosing trump`) : game.phase === 'playing' ? (yourTurn ? 'Your turn · Choose a card below' : `${playerName(game.turn)} is playing`) : 'Hand complete'}
-      </p>
+      </p>}
 
       <section className="felt-table" aria-label="Players and current trick">
         {state.players.map((player) => (
@@ -88,7 +92,7 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
         ))}
         <section className="current-trick" aria-labelledby="current-trick-title">
           <h2 id="current-trick-title" className="sr-only">Current trick</h2>
-          <PlayerCards plays={game.trick} state={state} spatial />
+          <PlayerCards plays={currentPlays} state={state} spatial />
         </section>
       </section>
 
@@ -123,7 +127,7 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
 
         <section className="previous-trick" aria-labelledby="previous-trick-title">
           <h2 id="previous-trick-title">Previous trick</h2>
-          {game.lastTrick ? (
+          {game.lastTrick && !resolvingTrick ? (
             <>
               <p className="hint">Won by {playerName(game.lastTrick.winner)}</p>
               <details><summary>View the four cards</summary><PlayerCards plays={game.lastTrick.plays} state={state} /></details>
@@ -131,17 +135,17 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
           ) : <p className="hint">No previous trick.</p>}
         </section>
 
-      {game.phase === 'handEnd' && (
+      {game.phase === 'handEnd' && !state.playPaused && (
         <section className="result" role="status">
           <h2>Hand complete</h2>
-          <p>Team {(game.handWinner ?? 0) + 1} won {game.handPoints} point{game.handPoints === 1 ? '' : 's'}.</p>
+          <p>{TEAM_NAMES[game.handWinner ?? 0]} won {game.handPoints} point{game.handPoints === 1 ? '' : 's'}.</p>
           {isHost ? <button type="button" disabled={blocked} onClick={() => onCommand({ type: 'next' })}>Next hand</button> : <p>Waiting for the host.</p>}
         </section>
       )}
 
-      {game.phase === 'matchEnd' && (
+      {game.phase === 'matchEnd' && !state.playPaused && (
         <section className="result" role="status">
-          <h2>Team {(game.winner ?? 0) + 1} wins the match</h2>
+          <h2>{TEAM_NAMES[game.winner ?? 0]} wins the match</h2>
           {isHost ? <button type="button" disabled={blocked} onClick={() => onCommand({ type: 'rematch' })}>Play again</button> : <p>Waiting for the host.</p>}
         </section>
       )}

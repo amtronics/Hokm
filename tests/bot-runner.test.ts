@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RoomManager } from '../server/rooms';
 import { BotRunner } from '../server/bot-runner';
+import { PlayPacingRunner } from '../server/play-pacing-runner';
 import { createDeck } from '../shared/rules';
 import { chooseBotAction } from '../server/bots';
 
@@ -18,6 +19,26 @@ function setup() {
  return {manager,host,code,view,act,runner,published};
 }
 describe('Server bot execution', () => {
+ it('overlaps bot thinking with the pause instead of stacking both delays', () => {
+  vi.useFakeTimers();
+  const manager=new RoomManager({deck:createDeck,hakem:()=>1,cardPauseMs:100,trickPauseMs:200});
+  const host=manager.create('host','Host');const code=host.credentials.code;
+  const view=()=>manager.views(code)[0].state;
+  const act=(action:object)=>manager.command('host',{...action,revision:view().revision,requestId:randomUUID()});
+  act({type:'ready',ready:true});act({type:'start',withBots:true});
+  let bots:BotRunner;let pacing:PlayPacingRunner;
+  const publish=(changed:string)=>{pacing.update(changed);bots.update(changed);};
+  pacing=new PlayPacingRunner(manager,publish);bots=new BotRunner(manager,publish,100);
+
+  bots.update(code);
+  vi.advanceTimersByTime(200);
+  expect(view().game?.trick).toHaveLength(1);
+  vi.advanceTimersByTime(99);
+  expect(view().game?.trick).toHaveLength(1);
+  vi.advanceTimersByTime(1);
+  expect(view().game?.trick).toHaveLength(2);
+  pacing.close();bots.close();
+ });
  it('delays and publishes exactly one action at a time, ignoring repeated notifications', () => {
   const s=setup(); const before=s.view().revision;
   s.runner.update(s.code);s.runner.update(s.code);

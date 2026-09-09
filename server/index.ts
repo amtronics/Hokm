@@ -1,4 +1,5 @@
 import express from 'express';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -6,10 +7,21 @@ import { Server } from 'socket.io';
 import { createSchema, discoveryRequestSchema, joinSchema, type ClientEvents, type ServerEvents, type Reply } from '../shared/protocol';
 import { RoomManager } from './rooms';
 import { BotRunner } from './bot-runner';
+import { PlayPacingRunner } from './play-pacing-runner';
 
 type Ack = (reply: Reply) => void;
 const TABLE_WATCHERS = 'public-table-watchers';
-export function createHokmServer(options: { botDelayMs?: number } = {}) {
+const BROWSER_COOKIE = 'hokm-browser';
+const BROWSER_ID = /^([a-f0-9]{64})\.([a-f0-9]{64})$/;
+function browserIdFromCookie(header: string | undefined,secret:Buffer): string | null {
+ const value=header?.split(';').map(part=>part.trim()).find(part=>part.startsWith(BROWSER_COOKIE+'='))?.slice(BROWSER_COOKIE.length+1);
+ const match=value?.match(BROWSER_ID);
+ if(!match)return null;
+ const expected=createHmac('sha256',secret).update(match[1]).digest();
+ const supplied=Buffer.from(match[2],'hex');
+ return supplied.length===expected.length && timingSafeEqual(supplied,expected) ? match[1] : null;
+}
+export function createHokmServer(options: { botDelayMs?: number; cardPauseMs?: number; trickPauseMs?: number } = {}) {
  const app=express();
  app.disable('x-powered-by');
  app.use((_req,res,next)=>{
@@ -21,6 +33,8 @@ export function createHokmServer(options: { botDelayMs?: number } = {}) {
  app.get('/health',(_req,res)=>{res.setHeader('Cache-Control','no-store');res.json({ok:true});});
  app.use(express.static(resolve('dist/client'),{index:'index.html'}));
  const server=createServer(app);
+ const browserCookieSecret=randomBytes(32);
+ const browserIds=new WeakMap<object,{id:string;confirmed:boolean}>();
  const io=new Server<ClientEvents,ServerEvents>(server,{
   maxHttpBufferSize:8192,
   allowRequest:(request,callback)=>{
@@ -33,7 +47,18 @@ export function createHokmServer(options: { botDelayMs?: number } = {}) {
    } catch {callback('Origin not allowed',false);}
   },
  });
- const manager=new RoomManager();
+ io.engine.on('initial_headers',(headers:Record<string,string|string[]>,request)=>{
+  const candidate=browserIdFromCookie(request.headers.cookie,browserCookieSecret);
+  const confirmed=!!candidate;
+  const browserId=candidate ?? randomBytes(32).toString('hex');
+  browserIds.set(request,{id:browserId,confirmed});
+  if(!confirmed) {
+   const secure=process.env.PUBLIC_ORIGIN?.startsWith('https://') ? '; Secure' : '';
+   const signature=createHmac('sha256',browserCookieSecret).update(browserId).digest('hex');
+   headers['set-cookie']=`${BROWSER_COOKIE}=${browserId}.${signature}; Max-Age=31536000; Path=/; HttpOnly; SameSite=Strict${secure}`;
+  }
+ });
+ const manager=new RoomManager({cardPauseMs:options.cardPauseMs??600,trickPauseMs:options.trickPauseMs??1_200});
  let tablesFingerprint=JSON.stringify(manager.publicTables());
  const publishTables=()=>{
   const tables=manager.publicTables();
@@ -45,13 +70,20 @@ export function createHokmServer(options: { botDelayMs?: number } = {}) {
  const publish=(code:string|null)=>{
   if(code) {
    for(const view of manager.views(code)) io.to(view.socketId).emit('state',view.state);
+   pacing.update(code);
    bots.update(code);
   }
  };
+ const pacing=new PlayPacingRunner(manager,publish);
  const bots=new BotRunner(manager,publish,options.botDelayMs);
  const sweep=setInterval(()=>{for(const code of manager.expire())publish(code);publishTables();},1000);
  sweep.unref();
  io.on('connection',socket=>{
+  const browserIdentity=browserIds.get(socket.request) ?? (()=>{
+   const id=browserIdFromCookie(socket.handshake.headers.cookie,browserCookieSecret);
+   return id ? {id,confirmed:true} : null;
+  })();
+  const browserId=browserIdentity?.id;
   let windowStart=Date.now();let count=0;
   const withinRateLimit=()=>{
    if(Date.now()-windowStart>10_000){windowStart=Date.now();count=0;}
@@ -67,22 +99,35 @@ export function createHokmServer(options: { botDelayMs?: number } = {}) {
    finally {if(oldCode && oldCode!==manager.roomCode(socket.id))publish(oldCode);}
   };
   socket.on('create',(input,ack)=>run(ack,()=>{
+   if(!browserId || !browserIdentity?.confirmed)throw new Error('Browser cookies are required to play. Enable cookies and reconnect.');
    const parsed=createSchema.safeParse(input);
    if(!parsed.success)throw new Error('Enter a name between 1 and 24 characters.');
-   return {ok:true,...manager.create(socket.id,parsed.data.name,parsed.data.visibility)};
+   return {ok:true,...manager.create(socket.id,parsed.data.name,parsed.data.visibility,browserId)};
   }));
   socket.on('join',(input,ack)=>run(ack,()=>{
+   if(!browserId || !browserIdentity?.confirmed)throw new Error('Browser cookies are required to play. Enable cookies and reconnect.');
    const parsed=joinSchema.safeParse(input);
    if(!parsed.success)throw new Error('Enter a name and a six-character room code.');
-   return {ok:true,...manager.join(socket.id,parsed.data.name,parsed.data.code)};
+   return {ok:true,...manager.join(socket.id,parsed.data.name,parsed.data.code,browserId)};
   }));
-  socket.on('resume',(input,ack)=>run(ack,()=>{
-   const entry=manager.resume(socket.id,input);
+  const restore=(entry:ReturnType<RoomManager['resume']>):Extract<Reply,{ok:true}>=>{
    if(entry.replacedSocketId){
     const old=io.sockets.sockets.get(entry.replacedSocketId);
     old?.emit('replaced');old?.disconnect(true);
    }
    return {ok:true,credentials:entry.credentials,state:entry.state};
+  };
+  socket.on('resume',(input,ack)=>run(ack,()=>{
+   if(!browserId || !browserIdentity?.confirmed)throw new Error('Browser cookies are required to play. Enable cookies and reconnect.');
+   return restore(manager.resume(socket.id,input,browserId));
+  }));
+  socket.on('resumeBrowser',(input,ack)=>run(ack,()=>{
+   if(!browserId)throw new Error('Browser cookies are required to play. Enable cookies and reconnect.');
+   const parsed=discoveryRequestSchema.safeParse(input);
+   if(!parsed.success)throw new Error('Invalid browser restore request.');
+   if(!browserIdentity?.confirmed)return {ok:true,reconnect:true};
+   const entry=manager.resumeBrowser(socket.id,browserId);
+   return entry ? restore(entry) : {ok:true};
   }));
   socket.on('command',(input,ack)=>run(ack,()=>({ok:true,state:manager.command(socket.id,input)})));
   socket.on('leave',ack=>run(ack,()=>{manager.leave(socket.id);return {ok:true};}));
@@ -106,6 +151,7 @@ export function createHokmServer(options: { botDelayMs?: number } = {}) {
  });
  async function close() {
   clearInterval(sweep);
+  pacing.close();
   bots.close();
   const closing=new Promise<void>(done=>io.close(()=>done()));
   server.closeAllConnections();

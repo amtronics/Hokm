@@ -18,7 +18,7 @@ The table list is advisory, not a reservation: another visitor can take the fina
 
 Rooms, invitations and discovery are held only in server memory. Restarting the server removes them, so invitees must create or join a new room. Deployment still requires the existing single continuously running Node process; multiple instances do not share room or discovery state.
 
-Create a room with a nickname and share its six-character code. Each person joins in their own browser/tab. Select an empty seat or swap with another player in the lobby. Seats 1 and 3 are Team 1; seats 2 and 4 are Team 2. Everyone presses Ready; the host starts. Seat changes reset all readiness. With four humans, use Start game. With 1-3 humans, the host can choose Start with bots to fill empty seats. Every present human must be connected and ready; disconnected reserved seats are not replaced.
+Create a room with a nickname and share its six-character code. Each person joins from a separate browser profile or device; tabs in one browser profile represent the same player. Select an empty seat or swap with another player in the lobby. Seats 1 and 3 are Blue; seats 2 and 4 are Orange. Everyone presses Ready; the host starts. Seat changes reset all readiness. With four humans, use Start game. With 1-3 humans, the host can choose Start with bots to fill empty seats. Every present human must be connected and ready; disconnected reserved seats are not replaced.
 
 Hakem chooses trump using their first five cards. Legal cards are enabled on your turn; tap/click one to play, or Tab to it and press Enter/Space. The host advances completed hands and returns a completed match to the lobby with Play again. See [the full rules](docs/rules.md).
 
@@ -27,8 +27,10 @@ You sit at the bottom of the table, your partner sits opposite, and play moves a
 
 Your hand is automatically grouped by Clubs, Diamonds, Spades, then Hearts, with each suit ordered from Ace down to 2, regardless of trump. Green borders mark playable cards. The hand wraps into rows on phones so every card remains a separate touch target. The previous trick's winner stays visible; expand **View the four cards** to inspect it. Keyboard focus is visible and reduced-motion preferences disable decorative transitions. The lobby uses the same seating arrangement, including after swaps.
 
+The server enforces a 600ms pause after each ordinary card before the next player can act. After the fourth card, all four cards remain in the centre for a 1.2-second trick reveal before the winner can lead or hand and match controls appear.
+
 ## Connection behavior
-Reloading the same tab within two minutes restores its private seat and hand. Credentials stay in sessionStorage for that tab; keep that tab open. Another tab restoring the same credentials takes over the seat and disables the old connection. Storage-blocked browsers can play but cannot reliably recover after a reload.
+The server assigns each browser profile a random, signed `HttpOnly`, `SameSite=Strict` cookie and permits it to hold only one active or reconnectable player session. Reloading the same tab within two minutes restores its private seat and hand from credentials in `sessionStorage`. Opening another tab automatically restores that browser profile's existing seat and disables the old connection instead of creating another player. Cookies are required to play; separate profiles, private contexts and devices receive separate identities.
 
 When someone disconnects during a match, play pauses for 120 seconds after the server detects the disconnect. Returning before their deadline restores the same private seat and hand. At the deadline their credentials expire, and the server replaces them with a bot on its next one-second cleanup sweep. An explicit Leave replaces them immediately. The bot inherits the same seat, team and remaining cards; trump, turn, trick history and scores stay intact. The table identifies whom the bot replaced.
 
@@ -53,7 +55,7 @@ For the Linux Firefox/WebKit runner and recorded results, see [verification](doc
 pnpm build
 pnpm start
 ```
-The Node server serves the built client and Socket.IO together at http://localhost:3001. PORT can override 3001. PUBLIC_ORIGIN can specify the exact externally visible origin, e.g. https://hokm.example.com, when using a reverse proxy.
+The Node server serves the built client and Socket.IO together at http://localhost:3001. PORT can override 3001. Set PUBLIC_ORIGIN to the exact externally visible HTTPS origin, e.g. https://hokm.example.com, when using a reverse proxy; this also marks the browser-identity cookie `Secure`.
 
 Deploy a **single continuously running Node process** behind HTTPS with WebSocket upgrade and long-polling support. Preserve the original Host header, or set PUBLIC_ORIGIN. Run one instance: there is no shared room storage or multi-instance routing. Do not use a static-only host or a service that suspends active servers. /health returns a small readiness response.
 
@@ -80,6 +82,6 @@ Bots are identified in the player list and use the same validated action path as
 
 The tactical policy won 82.3% of hands against the previous lowest-legal-card bots on 1,000 held-out paired deals (2,000 hands, with the teams swapped on each deal). This measures improvement against that baseline; competitive strength against humans still needs playtesting. Run `pnpm benchmark:bots` to reproduce the seeded comparison. See [verification](docs/verification.md) for detailed evidence.
 
-Moves are spaced by 600ms by default. Server integrations can configure the delay through createHokmServer({ botDelayMs }); it is not a client-controlled setting. Bots pause whenever a human is reconnecting. The human host still chooses Next hand and Play again.
+Bot thinking takes 600ms by default and overlaps the server-enforced play pause instead of extending it. Server integrations can configure these timings through createHokmServer({ botDelayMs, cardPauseMs, trickPauseMs }); they are not client-controlled settings. Bots pause whenever a human is reconnecting. The human host still chooses Next hand and Play again.
 
 Returning to the lobby removes all bots, including takeover bots, and resets human readiness. The remaining human host still advances hands and chooses Play again. Departures after the match has finished preserve the result until the remaining host returns to the lobby. Mid-match human admission, reclaiming bot seats and public deployment remain separate future work.

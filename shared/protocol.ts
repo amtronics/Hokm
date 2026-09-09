@@ -23,7 +23,7 @@ export const joinSchema = z.object({
 }).strict();
 export const discoveryRequestSchema = z.object({}).strict();
 export interface Credentials { code: string; token: string }
-export type Reply = { ok: true; credentials?: Credentials; state?: RoomView } | { ok: false; error: string };
+export type Reply = { ok: true; credentials?: Credentials; state?: RoomView; reconnect?: boolean } | { ok: false; error: string };
 export type TablesReply =
  | { ok: true; tables: PublicTableSummary[] }
  | { ok: false; error: string };
@@ -37,6 +37,7 @@ export interface ClientEvents {
   create: (input: { name: string; visibility?: RoomVisibility }, ack: (reply: Reply) => void) => void;
   join: (input: { name: string; code: string }, ack: (reply: Reply) => void) => void;
   resume: (input: Credentials, ack: (reply: Reply) => void) => void;
+  resumeBrowser: (input: Record<string, never>, ack: (reply: Reply) => void) => void;
   command: (input: Command, ack: (reply: Reply) => void) => void;
   leave: (ack: (reply: Reply) => void) => void;
   watchTables: (input: Record<string, never>, ack: (reply: TablesReply) => void) => void;

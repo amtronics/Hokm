@@ -19,7 +19,6 @@ export interface PublicTablesProps {
   disabled: boolean;
   onJoin: (code: string) => void;
   onRefresh: () => void;
-  onCreatePublic: () => void;
 }
 
 export function PublicTables({
@@ -29,7 +28,6 @@ export function PublicTables({
   disabled,
   onJoin,
   onRefresh,
-  onCreatePublic,
 }: PublicTablesProps) {
   const [query, setQuery] = useState('');
   const [visibleLimit, setVisibleLimit] = useState(TABLE_BATCH_SIZE);
@@ -55,7 +53,6 @@ export function PublicTables({
         ) : tables.length === 0 ? (
           <div className="public-tables-status">
             <p>No public tables are waiting right now.</p>
-            <button type="button" onClick={onCreatePublic} disabled={disabled}>Create a public table</button>
           </div>
         ) : (
           <>

@@ -16,18 +16,20 @@ export class BotRunner {
   if (view && pending?.revision === view.revision) return;
   if (pending) { clearTimeout(pending.timer); this.pending.delete(code); }
   if (!view?.game) return;
+  const delayMs = Math.max(this.delayMs, this.manager.playPause(code)?.remainingMs ?? 0);
   const timer = setTimeout(() => {
    this.pending.delete(code);
    const current = this.manager.botTurn(code);
-   if (!current?.game || current.revision !== view.revision || current.selfId !== view.selfId) {
-    this.update(code); return;
-   }
+    if (!current?.game || current.revision !== view.revision || current.selfId !== view.selfId) {
+     this.update(code); return;
+    }
+    if (this.manager.playPause(code)) { this.update(code); return; }
    const action = chooseBotAction({ selfSeat: current.selfSeat, game: current.game });
    if (!action) return;
    this.manager.botCommand(code, current.selfId, { ...action, revision: current.revision, requestId: randomUUID() });
    this.publish(code);
    this.update(code);
-  }, this.delayMs);
+  }, delayMs);
   timer.unref();
   this.pending.set(code, { revision: view.revision, timer });
  }

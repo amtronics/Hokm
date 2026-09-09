@@ -29,6 +29,60 @@ function finishMatch(s: ReturnType<typeof setup>) {
  expect(steps).toBeLessThan(1200);
 }
 describe('Private multiplayer rooms',()=>{
+ it('restores the existing player for a browser instead of issuing another seat',()=>{
+  const manager=new RoomManager();
+  const host=manager.create('first','Same person','private','browser-a');
+
+  expect(()=>manager.join('second','Alias',host.credentials.code,'browser-a')).toThrow(/already has a seat/i);
+  const restored=manager.resumeBrowser('second','browser-a');
+
+  expect(restored?.state.selfId).toBe(host.state.selfId);
+  expect(restored?.state.players).toHaveLength(1);
+  expect(restored?.replacedSocketId).toBe('first');
+  expect(JSON.stringify(restored?.state)).not.toContain('browser-a');
+ });
+ it('pauses the next play after a card is accepted',()=>{
+  let now=1_000;
+  const manager=new RoomManager({now:()=>now,deck:createDeck,hakem:()=>0,cardPauseMs:600,trickPauseMs:1_200});
+  const host=manager.create('s0','Amin');
+  for(let i=1;i<4;i++)manager.join('s'+i,'Player '+i,host.credentials.code);
+  const view=(socket:string)=>manager.views(host.credentials.code).find(item=>item.socketId===socket)!.state;
+  const act=(socket:string,action:Action)=>manager.command(socket,{...action,revision:view(socket).revision,requestId:randomUUID()});
+  for(let i=0;i<4;i++)act('s'+i,{type:'ready',ready:true});
+  act('s0',{type:'start'});act('s0',{type:'trump',suit:'clubs'});
+
+  act('s0',{type:'play',cardId:view('s0').game!.legalCardIds[0]});
+
+  expect(view('s1').playPaused).toBe(true);
+  expect(()=>act('s1',{type:'play',cardId:view('s1').game!.hand[0].id})).toThrow(/brief pause/i);
+  now=1_600;
+  expect(manager.releasePlayPause(host.credentials.code)).toBe(true);
+  expect(view('s1').playPaused).toBe(false);
+  expect(()=>act('s1',{type:'play',cardId:view('s1').game!.legalCardIds[0]})).not.toThrow();
+ });
+ it('holds a completed trick for the longer reveal pause',()=>{
+  let now=1_000;
+  const manager=new RoomManager({now:()=>now,deck:createDeck,hakem:()=>0,cardPauseMs:600,trickPauseMs:1_200});
+  const host=manager.create('s0','Amin');
+  for(let i=1;i<4;i++)manager.join('s'+i,'Player '+i,host.credentials.code);
+  const view=(socket:string)=>manager.views(host.credentials.code).find(item=>item.socketId===socket)!.state;
+  const act=(socket:string,action:Action)=>manager.command(socket,{...action,revision:view(socket).revision,requestId:randomUUID()});
+  for(let i=0;i<4;i++)act('s'+i,{type:'ready',ready:true});
+  act('s0',{type:'start'});act('s0',{type:'trump',suit:'clubs'});
+  for(let seat=0;seat<3;seat++){
+   act('s'+seat,{type:'play',cardId:view('s'+seat).game!.legalCardIds[0]});
+   now+=600;expect(manager.releasePlayPause(host.credentials.code)).toBe(true);
+  }
+
+  act('s3',{type:'play',cardId:view('s3').game!.legalCardIds[0]});
+
+  expect(view('s0').game!.trick).toEqual([]);
+  expect(view('s0').game!.lastTrick?.plays).toHaveLength(4);
+  expect(view('s0').playPaused).toBe(true);
+  now+=1_199;expect(manager.releasePlayPause(host.credentials.code)).toBe(false);
+  now+=1;expect(manager.releasePlayPause(host.credentials.code)).toBe(true);
+  expect(view('s0').playPaused).toBe(false);
+ });
  it('lists only joinable public lobbies without exposing member or game state', () => {
   const manager = new RoomManager();
   const privateRoom = manager.create('private', 'Private Host');

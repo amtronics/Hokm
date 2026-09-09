@@ -24,6 +24,7 @@ const room = (overrides: Partial<RoomView> = {}): RoomView => ({
     { id: 'player-3', name: 'Cy', seat: 2, kind: 'human', connected: true, ready: true, cardCount: 13 },
     { id: 'player-4', name: 'Dee', seat: 3, kind: 'human', connected: true, ready: true, cardCount: 13 },
   ],
+  playPaused: false,
   game: null,
   pausedUntil: null,
   endedReason: null,
@@ -80,7 +81,6 @@ describe('PublicTables', () => {
   const callbacks = {
     onJoin: () => undefined,
     onRefresh: () => undefined,
-    onCreatePublic: () => undefined,
   };
 
   it('renders available, reconnecting, empty and failed public-table states', () => {
@@ -99,6 +99,7 @@ describe('PublicTables', () => {
       ...callbacks,
     }));
     expect(empty).toContain('No public tables are waiting');
+    expect(empty).not.toContain('>Create a public table</button>');
 
     const failed = renderToStaticMarkup(createElement(PublicTables, {
       tables: [], loading: false, error: 'Could not load public tables. Try again.', disabled: false,
@@ -203,6 +204,10 @@ describe('Lobby', () => {
     expect(html).not.toMatch(/<button[^>]*disabled[^>]*>Start game<\/button>/);
     expect(html).toContain('Seat 1');
     expect(html).toContain('Teammates sit opposite');
+    expect(html).toContain('Blue · Seat 1');
+    expect(html).toContain('Orange · Seat 2');
+    expect(html).toMatch(/class="seat seat--bottom team--blue seat--self"/);
+    expect(html).toMatch(/class="seat seat--right team--orange"/);
     expect(html).toContain('aria-label="Swap seats with Bea"');
     expect(html).toContain('Everyone must ready again after seats change.');
   });
@@ -307,13 +312,67 @@ describe('graphical table', () => {
     state, pending, disconnected, onCommand: () => undefined, onLeave: () => undefined,
   }));
 
-  it('anchors a public play beside the correct opponent and labels both teams', () => {
+  it('anchors a public play beside the correct opponent and identifies both teams by colour', () => {
     const html = render(playing());
     expect(html).toMatch(/class="played-card played-card--right"[^>]*data-seat="1"/);
-    expect(html).toContain('Team 1 · Your team');
-    expect(html).toContain('Team 2 · Opponents');
+    expect(html).toContain('Blue · Your team');
+    expect(html).toContain('Orange · Opponents');
+    expect(html).toMatch(/class="team-score team--blue"/);
+    expect(html).toMatch(/class="team-score team--orange"/);
+    expect(html).toMatch(/class="player player--bottom team--blue player--turn"/);
+    expect(html).toMatch(/class="player player--right team--orange"/);
+    expect(html).toContain('class="team-dot" aria-hidden="true"');
     expect(html).toContain('Your turn');
     expect(html).toContain('aria-label="Bea: 13 cards"');
+  });
+
+  it('shows team colours in the previous trick without seat numbers on player cards', () => {
+    const state = playing();
+    state.game = {
+      ...state.game!,
+      lastTrick: {
+        winner: 0,
+        plays: [
+          { seat: 0, card: { id: 'clubs-10', suit: 'clubs', rank: 10 } },
+          { seat: 1, card: { id: 'diamonds-11', suit: 'diamonds', rank: 11 } },
+        ],
+      },
+    };
+
+    const html = render(state);
+    const previousTrick = html.match(/<section class="previous-trick"[\s\S]*?<\/section>/)?.[0] ?? '';
+    expect(previousTrick).toMatch(/class="played-card team--blue"[^>]*data-seat="0"[\s\S]*?class="team-dot"[^>]*>[\s\S]*?Amin/);
+    expect(previousTrick).toMatch(/class="played-card team--orange"[^>]*data-seat="1"[\s\S]*?class="team-dot"[^>]*>[\s\S]*?Bea/);
+    expect(html).not.toContain('Blue · Seat 1');
+    expect(html).not.toContain('Orange · Seat 2');
+  });
+
+  it('keeps all four cards in the centre while the completed trick is resolving', () => {
+    const state = playing();
+    state.playPaused = true;
+    state.game = {
+      ...state.game!,
+      trick: [],
+      turn: 2,
+      lastTrick: {
+        winner: 2,
+        plays: [
+          { seat: 0, card: { id: 'hearts-10', suit: 'hearts', rank: 10 } },
+          { seat: 1, card: { id: 'hearts-11', suit: 'hearts', rank: 11 } },
+          { seat: 2, card: { id: 'hearts-14', suit: 'hearts', rank: 14 } },
+          { seat: 3, card: { id: 'hearts-12', suit: 'hearts', rank: 12 } },
+        ],
+      },
+    };
+
+    const html = render(state);
+    const currentTrick = html.match(/<section class="current-trick"[\s\S]*?<\/section>/)?.[0] ?? '';
+    expect(currentTrick).toContain('aria-label="10 of hearts"');
+    expect(currentTrick).toContain('aria-label="Jack of hearts"');
+    expect(currentTrick).toContain('aria-label="Ace of hearts"');
+    expect(currentTrick).toContain('aria-label="Queen of hearts"');
+    expect(html).toContain('Resolving trick');
+    expect(html).not.toContain('player--turn');
   });
 
   it.each(['pending', 'disconnected', 'paused'] as const)('blocks card play while %s', (reason) => {
@@ -338,6 +397,16 @@ describe('graphical table', () => {
     const state = playing();
     state.game = { ...state.game!, phase: 'handEnd', handWinner: 0, handPoints: 1 };
     expect(render(state)).not.toContain('player--turn');
+  });
+
+  it('names the winning colour at hand and match end', () => {
+    const handEnd = playing();
+    handEnd.game = { ...handEnd.game!, phase: 'handEnd', handWinner: 1, handPoints: 2 };
+    expect(render(handEnd)).toContain('Orange won 2 points.');
+
+    const matchEnd = playing();
+    matchEnd.game = { ...matchEnd.game!, phase: 'matchEnd', winner: 0 };
+    expect(render(matchEnd)).toContain('Blue wins the match');
   });
 });
 

@@ -36,11 +36,6 @@ export function App() {
     if (name.trim()) void game.joinRoom(name, tableCode);
     else nameInputRef.current?.focus();
   };
-  const createPublicTable = () => {
-    setVisibility('public');
-    nameInputRef.current?.focus();
-    nameInputRef.current?.select();
-  };
 
   if (game.connection === 'replaced') {
     return (
@@ -136,7 +131,6 @@ export function App() {
         disabled={game.pending || game.connection !== 'connected'}
         onJoin={joinPublicTable}
         onRefresh={() => void game.refreshTables()}
-        onCreatePublic={createPublicTable}
       />
       </div>
 

@@ -31,6 +31,28 @@ async function step(page: Page) {
  if (await card.count()) await card.click();
 }
 
+test('a second tab in one browser profile restores the same seat instead of joining as a new person', async ({ browser }) => {
+ const context = await browser.newContext();
+ try {
+  const first = await context.newPage();
+  await first.goto(url);
+  await first.getByRole('textbox', { name: 'Your name', exact: true }).fill('One browser');
+  await first.getByRole('button', { name: 'Create room', exact: true }).click();
+  await expect(first.getByRole('heading', { name: 'Choose a seat', exact: true })).toBeVisible();
+  expect(await context.cookies(url)).toContainEqual(expect.objectContaining({
+   name: 'hokm-browser', httpOnly: true, sameSite: 'Strict', path: '/',
+  }));
+
+  const second = await context.newPage();
+  await second.goto(url);
+
+  await expect(second.getByRole('heading', { name: 'Choose a seat', exact: true })).toBeVisible();
+  await expect(second.locator('.seat').filter({ hasText: 'One browser (you)' })).toHaveCount(1);
+  await expect(second.locator('.seat').filter({ hasText: 'Empty' })).toHaveCount(3);
+  await expect(first.getByRole('heading', { name: 'Seat opened elsewhere', exact: true })).toBeVisible();
+ } finally { await context.close(); }
+});
+
 test('host leaves, a bot takes over, and the remaining human finishes and rematches', async ({ browser }) => {
  test.setTimeout(360000);
  const hostContext = await browser.newContext(); const guestContext = await browser.newContext();

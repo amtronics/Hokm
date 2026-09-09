@@ -82,6 +82,7 @@ type SocketRequest =
   | { event: 'create'; input: { name: string; visibility: RoomVisibility } }
   | { event: 'join'; input: { name: string; code: string } }
   | { event: 'resume'; input: Credentials }
+  | { event: 'resumeBrowser'; input: Record<string, never> }
   | { event: 'command'; input: Parameters<ClientEvents['command']>[0] }
   | { event: 'leave' };
 
@@ -113,6 +114,7 @@ function emitWithTimeout(socket: GameSocket, request: SocketRequest, onLateReply
       case 'create': socket.emit('create', request.input, ack); break;
       case 'join': socket.emit('join', request.input, ack); break;
       case 'resume': socket.emit('resume', request.input, ack); break;
+      case 'resumeBrowser': socket.emit('resumeBrowser', request.input, ack); break;
       case 'command': socket.emit('command', request.input, ack); break;
       case 'leave': socket.emit('leave', ack); break;
     }
@@ -177,6 +179,7 @@ export function useGame(): GameController {
   const entryOperationRef = useRef(0);
   const enteringRef = useRef(false);
   const lifecycleRef = useRef(0);
+  const cookieConfirmationRef = useRef(false);
   const discoveryRequestRef = useRef(0);
   const watchingTablesRef = useRef(false);
 
@@ -264,6 +267,55 @@ export function useGame(): GameController {
     }
   }, [clearRoom, mergeState, refreshTables]);
 
+  const resumeBrowser = useCallback(async () => {
+    const socket = socketRef.current;
+    if (!socket?.connected || replacedRef.current) return;
+    setConnection('connecting');
+    try {
+      const reply = await emitWithTimeout(socket, { event: 'resumeBrowser', input: {} });
+      if (!reply.ok) {
+        setConnection('connected');
+        setError(reply.error);
+        void refreshTables();
+        return;
+      }
+      if (reply.reconnect) {
+        if (cookieConfirmationRef.current) {
+          setConnection('disconnected');
+          setError('Browser cookies are required to play. Enable cookies, then retry the connection.');
+          socket.disconnect();
+          return;
+        }
+        cookieConfirmationRef.current = true;
+        socket.disconnect();
+        socket.connect();
+        return;
+      }
+      cookieConfirmationRef.current = false;
+      if (!reply.credentials && !reply.state) {
+        if (credentialsRef.current) clearRoom();
+        setConnection('connected');
+        void refreshTables();
+        return;
+      }
+      if (!reply.credentials || !reply.state) {
+        setConnection('connected');
+        setError('The server returned an incomplete browser session.');
+        return;
+      }
+      credentialsRef.current = reply.credentials;
+      saveCredentials(reply.credentials);
+      mergeState(reply.state);
+      setConnection('connected');
+      setError(null);
+      setNotice('Room restored.');
+    } catch {
+      setConnection('disconnected');
+      setError('Could not reconnect to the room. The server may be restarting; retry when the connection returns.');
+      socket.disconnect();
+    }
+  }, [clearRoom, mergeState, refreshTables]);
+
   useEffect(() => {
     const socket = getSocket();
     socketRef.current = socket;
@@ -271,12 +323,7 @@ export function useGame(): GameController {
 
     const onConnect = () => {
       setError(null);
-      const credentials = credentialsRef.current;
-      if (credentials && !replacedRef.current) void resume(credentials);
-      else {
-        setConnection('connected');
-        void refreshTables();
-      }
+      if (!replacedRef.current) void resumeBrowser();
     };
     const onDisconnect = () => {
       discoveryRequestRef.current += 1;
@@ -331,7 +378,7 @@ export function useGame(): GameController {
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [clearRoom, mergeState, refreshTables, resume]);
+  }, [clearRoom, mergeState, refreshTables, resume, resumeBrowser]);
 
   const enter = useCallback(async (request: Extract<SocketRequest, { event: 'create' | 'join' }>) => {
     const socket = socketRef.current;
@@ -536,6 +583,7 @@ export function useGame(): GameController {
   const retryConnection = useCallback(() => {
     const socket = socketRef.current;
     if (!socket || replacedRef.current) return;
+    cookieConfirmationRef.current = false;
     setConnection('connecting');
     setError(null);
     setNotice(null);

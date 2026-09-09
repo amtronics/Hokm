@@ -86,6 +86,7 @@ function createSocketHarness() {
   const listeners = new Map<string, Set<(...args: unknown[]) => void>>();
   const emitted: { event: string; input: unknown; ack?: Ack }[] = [];
   let onEmit: (event: string, input: unknown, ack?: Ack) => void = () => undefined;
+  let browserReply: unknown = { ok: true };
   const socket = {
     connected: true,
     emit(event: string, ...args: unknown[]) {
@@ -93,6 +94,7 @@ function createSocketHarness() {
       const ack = typeof maybeAck === 'function' ? maybeAck as Ack : undefined;
       const input = ack ? args[0] : undefined;
       emitted.push({ event, input, ack });
+      if (event === 'resumeBrowser') { ack?.(browserReply); return; }
       onEmit(event, input, ack);
     },
     on(event: string, listener: (...args: unknown[]) => void) {
@@ -110,6 +112,7 @@ function createSocketHarness() {
   return {
     socket,
     emitted,
+    setBrowserReply(reply: unknown) { browserReply = reply; },
     setOnEmit(next: (event: string, input: unknown, ack?: Ack) => void) { onEmit = next; },
     trigger(event: string, ...args: unknown[]) {
       for (const listener of listeners.get(event) ?? []) listener(...args);
@@ -119,6 +122,7 @@ function createSocketHarness() {
       emitted.length = 0;
       listeners.clear();
       onEmit = () => undefined;
+      browserReply = { ok: true };
     },
   };
 }
@@ -157,7 +161,7 @@ const timers = createTimerHarness();
 const roomState: RoomView = {
   code: 'ABC234', visibility: 'public', revision: 1, selfId: 'self', selfSeat: 0, hostId: 'self',
   players: [{ id: 'self', name: 'Amin', seat: 0, kind: 'human', connected: true, ready: false, cardCount: 0 }],
-  game: null, pausedUntil: null, endedReason: null,
+  game: null, pausedUntil: null, playPaused: false, endedReason: null,
 };
 
 async function settle() {
@@ -196,6 +200,57 @@ afterEach(() => {
 });
 
 describe('useGame entry and discovery lifecycles', () => {
+  it('gives an explicit retry one fresh cookie-confirmation reconnect', async () => {
+    socketHarness.setBrowserReply({ ok: true, reconnect: true });
+    await mountGame();
+    await settle();
+    socketHarness.trigger('connect');
+    await settle();
+    expect((runtime.current as GameController).error).toMatch(/cookies are required/i);
+
+    (runtime.current as GameController).retryConnection();
+    socketHarness.trigger('connect');
+    await settle();
+
+    expect(socketHarness.socket.connected).toBe(true);
+    expect((runtime.current as GameController).error).toBeNull();
+  });
+
+  it('prefers the cookie-bound current seat over stale credentials from this tab', async () => {
+    sessionStorage.setItem('hokm.credentials', JSON.stringify({ code: 'OLD234', token: 'old-token' }));
+    socketHarness.setBrowserReply({ ok: true, credentials: { code: 'ABC234', token: 'current-token' }, state: roomState });
+
+    await mountGame();
+    await settle();
+
+    expect(socketHarness.emitted.map((message) => message.event)).toEqual(['resumeBrowser']);
+    expect((runtime.current as GameController).state?.code).toBe('ABC234');
+    expect(sessionStorage.getItem('hokm.credentials')).toBe(JSON.stringify({ code: 'ABC234', token: 'current-token' }));
+  });
+
+  it('reconnects once to confirm a newly issued browser cookie before discovery', async () => {
+    socketHarness.setBrowserReply({ ok: true, reconnect: true });
+    await mountGame();
+    await settle();
+    socketHarness.setBrowserReply({ ok: true });
+
+    socketHarness.trigger('connect');
+    await settle();
+
+    expect(socketHarness.emitted.map((message) => message.event)).toEqual(['resumeBrowser', 'resumeBrowser', 'watchTables']);
+  });
+
+  it('restores the cookie-bound browser session before starting discovery', async () => {
+    socketHarness.setBrowserReply({ ok: true, credentials: { code: 'ABC234', token: 'token' }, state: roomState });
+
+    await mountGame();
+    await settle();
+
+    expect(socketHarness.emitted.map((message) => message.event)).toEqual(['resumeBrowser']);
+    expect((runtime.current as GameController).state?.selfId).toBe('self');
+    expect(sessionStorage.getItem('hokm.credentials')).toBe(JSON.stringify({ code: 'ABC234', token: 'token' }));
+  });
+
   it.each(['initial', 'refresh'])('keeps the newer tables event decoded after the %s watch ACK', async (mode) => {
     const watchAcks: Ack[] = [];
     socketHarness.setOnEmit((event, _input, ack) => {
@@ -250,7 +305,7 @@ describe('useGame entry and discovery lifecycles', () => {
     timers.fire(unwatchTimer);
     await entry;
     await settle();
-    const events = socketHarness.emitted.map((message) => message.event);
+    const events = socketHarness.emitted.map((message) => message.event).filter((event) => event !== 'resumeBrowser');
     expect(events).toEqual(outcome === 'success'
       ? ['watchTables', 'unwatchTables', 'create']
       : outcome === 'failure'
@@ -304,6 +359,7 @@ describe('useGame entry and discovery lifecycles', () => {
     socketHarness.trigger('disconnect');
     socketHarness.socket.connected = true;
     socketHarness.trigger('connect');
+    await settle();
     expect(watchAcks).toHaveLength(2);
     watchAcks[1]({ ok: true, tables: [{ code: 'NEW234', hostName: 'New host', occupiedSeats: 1, reconnectingSeats: 0 }] });
     await settle();

@@ -1,7 +1,7 @@
 # Rules used in this MVP
 Baseline: [Pagat's four-player Hokm rules](https://www.pagat.com/whist/hokm.html), with manually selected partnerships in the lobby.
 
-- Four players, partners opposite. In the interface, Team 1 is seats 1 and 3 and Team 2 is seats 2 and 4.
+- Four players, partners opposite. In the interface, Blue is seats 1 and 3 and Orange is seats 2 and 4.
 - 52 cards, no jokers. Rank order: 2 through 10, Jack, Queen, King, Ace.
 - Seats proceed anticlockwise (internal seats 0,1,2,3). The first Hakem is selected by the first ace in a separately shuffled face-up selection deal. Partnerships stay as chosen in the lobby. The playing pack is shuffled again.
 - Deal five cards to Hakem. Only Hakem sees those five cards and chooses one of the four suits as trump.
