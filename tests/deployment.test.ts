@@ -33,9 +33,11 @@ describe('production deployment', () => {
     const script = repositoryFile('deploy/deploy.sh');
 
     expect(script).toContain('docker inspect --format');
+    expect(script).toContain('docker compose config --quiet');
     expect(script).toContain('docker compose pull');
-    expect(script).toContain('docker compose up -d --remove-orphans');
-    expect(script).toContain("curl --fail --silent --show-error 'http://127.0.0.1:3001/health'");
+    expect(script).toContain('caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile');
+    expect(script).toContain('if ! timeout 120 docker compose up -d --remove-orphans --force-recreate; then');
+    expect(script).toContain('--connect-timeout 3 --max-time 5');
     expect(script).toContain('Public health check failed');
     expect(script).toContain('while [ "$public_attempts" -lt 30 ]');
     expect(script).toContain('Rolling back to');
@@ -49,14 +51,19 @@ describe('production deployment', () => {
     expect(workflow).toContain('workflow_dispatch:');
     expect(workflow).toContain('contents: read');
     expect(workflow).toContain('packages: write');
+    expect(workflow).toContain('packages: read');
     expect(workflow).toContain('pnpm test');
     expect(workflow).toContain('pnpm typecheck');
     expect(workflow).toContain('pnpm build');
+    expect(workflow).toContain('sh deploy/test-deploy.sh');
     expect(workflow).toContain('ghcr.io/amtronics/hokm:${{ github.sha }}');
     expect(workflow).toContain('environment: production');
     expect(workflow).toContain('group: production');
+    expect(workflow).toContain('timeout-minutes: 15');
     expect(workflow).toContain('VPS_KNOWN_HOSTS');
     expect(workflow).not.toContain('ssh-keyscan');
     expect(workflow).not.toContain('StrictHostKeyChecking=no');
+    expect(workflow).toContain('StrictHostKeyChecking=yes');
+    expect(workflow).not.toContain('ghcr.io/amtronics/hokm:main');
   });
 });

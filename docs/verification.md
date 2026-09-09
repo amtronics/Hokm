@@ -33,7 +33,7 @@ The local Windows Firefox runner failed to launch because of a side-by-side mozg
 
 ## Scope and remaining checks
 Phone tests use browser/device emulation; physical iPhone and Android checks have not been performed.
-No public deployment or HTTPS reverse proxy has been configured or tested. Rooms exist in one process's memory and end on restart. That original MVP required four humans. Milestone 2 adds bots as documented below; replacement players, accounts and matchmaking remain outside the implemented scope.
+Automated deployment and an HTTPS Caddy reverse proxy are configured for `hokm.amintronics.uk`; the first GitHub Actions deployment and live multiplayer release check are still pending. Rooms exist in one process's memory and end on restart. That original MVP required four humans. Milestone 2 adds bots as documented below; replacement players, accounts and matchmaking remain outside the implemented scope.
 
 ## Milestone 2 verification (7 September 2026)
 
@@ -144,7 +144,7 @@ The first takeover command initially ran the two lifecycle tests; the later regr
 - Android Chromium passed the discovery privacy/invite case and the 360px table-browser case. The latter checks no horizontal overflow and usable touch targets for entry controls and the public-table Join button. The 360px case is intentionally project-scoped to Android Chromium; the final-seat race and reconnect display are intentionally desktop-Chromium scoped.
 - Desktop WebKit and iPhone WebKit were completed with the direct Playwright CLI fallback: `node node_modules/@playwright/test/cli.js test e2e/rooms-discovery.spec.ts --project=desktop-webkit --workers=1 --trace=off --output=test-results-task6-webkit` (1 passed, 4 intentionally skipped) and `node node_modules/@playwright/test/cli.js test e2e/rooms-discovery.spec.ts --project=iphone-webkit --workers=1 --trace=off --output=test-results-task6-iphone` (1 passed, 4 intentionally skipped). In each project the cross-engine public/private discovery-and-invite case passed; the other four tests are guarded for their designated Chromium projects.
 
-The targeted direct commands use the same installed `@playwright/test` CLI as the `test:e2e` script. A fresh `pnpm exec playwright --version` check now resolves Playwright 1.63.0, so the earlier wrapper-resolution problem was not present in this verification session. `pnpm test:e2e` started the matrix, but the interruption and limitations above prevent claiming an all-project pass. Physical devices, a public deployment, persistent rooms and multi-instance operation remain unverified.
+The targeted direct commands use the same installed `@playwright/test` CLI as the `test:e2e` script. A fresh `pnpm exec playwright --version` check now resolves Playwright 1.63.0, so the earlier wrapper-resolution problem was not present in this verification session. `pnpm test:e2e` started the matrix, but the interruption and limitations above prevent claiming an all-project pass. Physical devices, the first live production release, persistent rooms and multi-instance operation remain unverified.
 
 ### Final public/private review fixes (8 September 2026)
 

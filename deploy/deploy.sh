@@ -12,7 +12,8 @@ export HOKM_IMAGE
 wait_for_health() {
   attempts=0
   while [ "$attempts" -lt 30 ]; do
-    if curl --fail --silent --show-error 'http://127.0.0.1:3001/health' >/dev/null; then
+    if curl --fail --silent --show-error --connect-timeout 3 --max-time 5 \
+      'http://127.0.0.1:3001/health' >/dev/null; then
       return 0
     fi
     attempts=$((attempts + 1))
@@ -24,7 +25,8 @@ wait_for_health() {
 wait_for_public_health() {
   public_attempts=0
   while [ "$public_attempts" -lt 30 ]; do
-    if curl --fail --silent "$HEALTH_URL" >/dev/null; then
+    if curl --fail --silent --show-error --connect-timeout 3 --max-time 5 \
+      "$HEALTH_URL" >/dev/null; then
       return 0
     fi
     public_attempts=$((public_attempts + 1))
@@ -36,27 +38,45 @@ wait_for_public_health() {
 rollback() {
   if [ -z "$previous_image" ]; then
     printf '%s\n' 'The first deployment failed; there is no previous image to restore.' >&2
-    return
+    return 1
   fi
 
   printf 'Rolling back to %s\n' "$previous_image" >&2
-  HOKM_IMAGE="$previous_image" docker compose up -d --remove-orphans
-  wait_for_health || printf '%s\n' 'Rollback container did not become healthy.' >&2
+  if ! HOKM_IMAGE="$previous_image" timeout 120 \
+    docker compose up -d --remove-orphans --force-recreate; then
+    printf 'Rollback failed while restoring %s.\n' "$previous_image" >&2
+    return 1
+  fi
+  if ! wait_for_health; then
+    printf '%s\n' 'Rollback container did not become healthy.' >&2
+    return 1
+  fi
 }
 
+fail_and_rollback() {
+  printf '%s\n' "$1" >&2
+  if ! rollback; then
+    printf '%s\n' 'Automatic rollback was incomplete; production needs manual attention.' >&2
+  fi
+  exit 1
+}
+
+docker compose config --quiet
 docker compose pull
-docker compose up -d --remove-orphans
+docker compose run --rm --no-deps caddy \
+  caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
+# Recreate both services so an updated bind-mounted Caddyfile is loaded.
+if ! timeout 120 docker compose up -d --remove-orphans --force-recreate; then
+  fail_and_rollback "Compose failed while deploying $HOKM_IMAGE."
+fi
 
 if ! wait_for_health; then
-  printf 'Deployment health check failed for %s\n' "$HOKM_IMAGE" >&2
-  rollback
-  exit 1
+  fail_and_rollback "Deployment health check failed for $HOKM_IMAGE."
 fi
 
 if ! wait_for_public_health; then
-  printf 'Public health check failed for %s\n' "$HEALTH_URL" >&2
-  rollback
-  exit 1
+  fail_and_rollback "Public health check failed for $HEALTH_URL."
 fi
 
 printf 'Deployed %s\n' "$HOKM_IMAGE"

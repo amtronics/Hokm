@@ -1,0 +1,96 @@
+#!/bin/sh
+set -eu
+
+test_root="$(mktemp -d)"
+trap 'rm -rf "$test_root"' EXIT
+
+fail() {
+  printf 'FAIL: %s\n' "$1" >&2
+  exit 1
+}
+
+make_fakes() {
+  case_dir="$1"
+  mkdir -p "$case_dir/bin" "$case_dir/app"
+  : > "$case_dir/app/compose.yaml"
+
+  cat > "$case_dir/bin/docker" <<'EOF'
+#!/bin/sh
+printf '%s|%s\n' "${HOKM_IMAGE:-unset}" "$*" >> "$FAKE_DOCKER_LOG"
+
+if [ "$1" = inspect ]; then
+  [ "${NO_PREVIOUS_IMAGE:-0}" = 1 ] || printf '%s\n' 'old-image'
+  exit 0
+fi
+
+if [ "$1" = compose ] && [ "$2" = up ]; then
+  if [ "${HOKM_IMAGE:-}" = new-image ] && [ "${FAIL_NEW_UP:-0}" = 1 ]; then
+    exit 1
+  fi
+  if [ "${HOKM_IMAGE:-}" = old-image ] && [ "${FAIL_ROLLBACK:-0}" = 1 ]; then
+    exit 1
+  fi
+fi
+EOF
+
+  cat > "$case_dir/bin/curl" <<'EOF'
+#!/bin/sh
+last_argument=''
+for argument in "$@"; do
+  last_argument="$argument"
+done
+if [ "$last_argument" = 'https://hokm.amintronics.uk/health' ] && [ "${FAIL_PUBLIC:-0}" = 1 ]; then
+  exit 1
+fi
+exit 0
+EOF
+
+  cat > "$case_dir/bin/sleep" <<'EOF'
+#!/bin/sh
+exit 0
+EOF
+
+  chmod +x "$case_dir/bin/docker" "$case_dir/bin/curl" "$case_dir/bin/sleep"
+}
+
+run_failure_case() {
+  case_name="$1"
+  shift
+  case_dir="$test_root/$case_name"
+  make_fakes "$case_dir"
+
+  set +e
+  env PATH="$case_dir/bin:$PATH" \
+    APP_DIR="$case_dir/app" \
+    FAKE_DOCKER_LOG="$case_dir/docker.log" \
+    HOKM_IMAGE='new-image' \
+    HEALTH_URL='https://hokm.amintronics.uk/health' \
+    "$@" \
+    sh "$(dirname "$0")/deploy.sh" > "$case_dir/output.log" 2>&1
+  status=$?
+  set -e
+
+  [ "$status" -ne 0 ] || fail "$case_name unexpectedly succeeded"
+}
+
+run_failure_case compose_failure env FAIL_NEW_UP=1
+grep -F 'old-image|compose up -d --remove-orphans --force-recreate' \
+  "$test_root/compose_failure/docker.log" >/dev/null || \
+  fail 'Compose update failure did not restore the previous image'
+
+run_failure_case public_failure env FAIL_PUBLIC=1
+grep -F 'old-image|compose up -d --remove-orphans --force-recreate' \
+  "$test_root/public_failure/docker.log" >/dev/null || \
+  fail 'public health failure did not restore the previous image'
+
+run_failure_case rollback_failure env FAIL_NEW_UP=1 FAIL_ROLLBACK=1
+grep -F 'Rollback failed while restoring old-image.' \
+  "$test_root/rollback_failure/output.log" >/dev/null || \
+  fail 'rollback failure was not reported clearly'
+
+run_failure_case first_deployment_failure env FAIL_NEW_UP=1 NO_PREVIOUS_IMAGE=1
+grep -F 'The first deployment failed; there is no previous image to restore.' \
+  "$test_root/first_deployment_failure/output.log" >/dev/null || \
+  fail 'first-deployment failure did not explain that rollback is unavailable'
+
+printf '%s\n' 'Deployment failure-path tests passed.'

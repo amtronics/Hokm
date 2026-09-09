@@ -7,7 +7,10 @@ on:
 
 permissions:
   contents: read
-  packages: write
+
+concurrency:
+  group: production
+  cancel-in-progress: false
 
 env:
   IMAGE: ghcr.io/amtronics/hokm:${{ github.sha }}
@@ -15,6 +18,9 @@ env:
 jobs:
   verify-and-publish:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -36,6 +42,9 @@ jobs:
 
       - name: Run unit and integration tests
         run: pnpm test
+
+      - name: Test deployment failure paths
+        run: sh deploy/test-deploy.sh
 
       - name: Typecheck
         run: pnpm typecheck
@@ -60,17 +69,18 @@ jobs:
           push: true
           tags: |
             ghcr.io/amtronics/hokm:${{ github.sha }}
-            ghcr.io/amtronics/hokm:main
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
   deploy-production:
     needs: verify-and-publish
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
     environment: production
-    concurrency:
-      group: production
-      cancel-in-progress: false
     steps:
       - name: Check out deployment files
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -86,13 +96,22 @@ jobs:
           printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
 
+      - name: Reject a stale push
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          main_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          test "$main_sha" = "$GITHUB_SHA"
+
       - name: Authenticate VPS to GitHub Container Registry
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VPS_HOST: ${{ vars.VPS_HOST }}
           VPS_USER: ${{ vars.VPS_USER }}
         run: |
-          printf '%s' "$GHCR_TOKEN" | ssh "$VPS_USER@$VPS_HOST" \
+          printf '%s' "$GHCR_TOKEN" | ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
+            "$VPS_USER@$VPS_HOST" \
             "docker login ghcr.io --username '${{ github.actor }}' --password-stdin"
 
       - name: Install deployment files
@@ -100,8 +119,10 @@ jobs:
           VPS_HOST: ${{ vars.VPS_HOST }}
           VPS_USER: ${{ vars.VPS_USER }}
         run: |
-          scp deploy/compose.yaml deploy/Caddyfile deploy/deploy.sh "$VPS_USER@$VPS_HOST:/tmp/"
-          ssh "$VPS_USER@$VPS_HOST" \
+          scp -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
+            deploy/compose.yaml deploy/Caddyfile deploy/deploy.sh "$VPS_USER@$VPS_HOST:/tmp/"
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
+            "$VPS_USER@$VPS_HOST" \
             "sudo install -d -o '$VPS_USER' -g '$VPS_USER' /opt/hokm && \
              sudo install -m 0644 /tmp/compose.yaml /opt/hokm/compose.yaml && \
              sudo install -m 0644 /tmp/Caddyfile /opt/hokm/Caddyfile && \
@@ -112,11 +133,19 @@ jobs:
           VPS_HOST: ${{ vars.VPS_HOST }}
           VPS_USER: ${{ vars.VPS_USER }}
         run: |
-          ssh "$VPS_USER@$VPS_HOST" \
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
+            "$VPS_USER@$VPS_HOST" \
             "HOKM_IMAGE='$IMAGE' HEALTH_URL='https://hokm.amintronics.uk/health' /opt/hokm/deploy.sh"
 
-      - name: Verify public health endpoint
-        run: curl --fail --silent --show-error --retry 5 --retry-delay 2 https://hokm.amintronics.uk/health
+      - name: Remove VPS registry credentials
+        if: always()
+        continue-on-error: true
+        env:
+          VPS_HOST: ${{ vars.VPS_HOST }}
+          VPS_USER: ${{ vars.VPS_USER }}
+        run: |
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
+            "$VPS_USER@$VPS_HOST" "docker logout ghcr.io"
 
       - name: Record deployment
         run: |

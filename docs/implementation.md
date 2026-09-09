@@ -68,7 +68,7 @@ This milestone adds immutable `public` or `private` visibility at room creation.
 
 On the home screen, connection and room-entry status appears at the bottom of the Take your seat card. A new error scrolls that status block into view and focuses it, including errors caused by joining from the public-table list farther down the page.
 
-Deferred from the accepted specification: permanent website tables, automatic starts, quick-join matchmaking, accounts, rankings, chat, spectators, passwords, approval queues, moderation tools, custom table names, changing visibility after creation, humans taking over bots, persistent storage, multiple server instances and public deployment.
+Deferred from the accepted specification: permanent website tables, automatic starts, quick-join matchmaking, accounts, rankings, chat, spectators, passwords, approval queues, moderation tools, custom table names, changing visibility after creation, humans taking over bots, persistent storage and multiple server instances. Public deployment is implemented separately through the single-instance VPS workflow described in the README.
 
 ## Next milestone
 Mid-match human admission or reclaim policies remain separate decisions.

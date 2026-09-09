@@ -68,7 +68,7 @@ The image runs as the unprivileged node user. HTTPS termination belongs to the h
 
 ### Automated VPS deployment
 
-Pushes to `main` deploy the verified image to `https://hokm.amintronics.uk`. The workflow in `.github/workflows/deploy.yml` runs the unit and integration tests, typecheck and production build, publishes commit-addressed and `main` images to GitHub Container Registry, and then connects to the VPS over SSH. Production deployments are serialized and the server restores the previously running image when either the container or public health check fails.
+Pushes to `main` deploy the verified image to `https://hokm.amintronics.uk`. The workflow in `.github/workflows/deploy.yml` runs the unit and integration tests, deployment failure-path checks, typecheck and production build, publishes an immutable commit-addressed image to GitHub Container Registry, and then connects to the VPS over SSH. Production workflows are serialized, stale push runs are rejected, and the server restores the previously running image when either the container or public health check fails. Manual runs deploy only when dispatched from `main`.
 
 The GitHub `production` environment requires these settings:
 
@@ -76,6 +76,8 @@ The GitHub `production` environment requires these settings:
 - Secret `VPS_KNOWN_HOSTS`: the verified SSH host-key line for `79.72.94.102`.
 - Variable `VPS_HOST`: `79.72.94.102`.
 - Variable `VPS_USER`: `ubuntu`.
+
+Restrict the environment's deployment branches to `main`; this repository is configured that way. Add required reviewers if production changes need a second person's approval.
 
 The VPS stores `compose.yaml`, `Caddyfile` and `deploy.sh` in `/opt/hokm`. The Hokm container binds port 3001 only on loopback. A Caddy container in the same stack publishes ports 80 and 443, routes `hokm.amintronics.uk` internally to Hokm, and manages its TLS certificate. Do not run more than one Hokm container: active rooms are process-local. Every deployment or rollback restarts the process and therefore ends active rooms.
 
@@ -105,4 +107,4 @@ The tactical policy won 82.3% of hands against the previous lowest-legal-card bo
 
 Bot thinking takes 600ms by default and overlaps the server-enforced play pause instead of extending it. Server integrations can configure these timings through createHokmServer({ botDelayMs, cardPauseMs, trickPauseMs }); they are not client-controlled settings. Bots pause whenever a human is reconnecting. The human host still chooses Next hand and Play again.
 
-Returning to the lobby removes all bots, including takeover bots, and resets human readiness. The remaining human host still advances hands and chooses Play again. Departures after the match has finished preserve the result until the remaining host returns to the lobby. Mid-match human admission, reclaiming bot seats and public deployment remain separate future work.
+Returning to the lobby removes all bots, including takeover bots, and resets human readiness. The remaining human host still advances hands and chooses Play again. Departures after the match has finished preserve the result until the remaining host returns to the lobby. Mid-match human admission and reclaiming bot seats remain separate future work.
