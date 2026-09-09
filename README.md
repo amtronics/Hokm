@@ -68,7 +68,7 @@ The image runs as the unprivileged node user. HTTPS termination belongs to the h
 
 ### Automated VPS deployment
 
-Pushes to `main` deploy the verified image to `https://hokm.amintronics.uk`. The workflow in `.github/workflows/deploy.yml` runs the unit and integration tests, deployment failure-path checks, typecheck and production build, publishes an immutable commit-addressed image to GitHub Container Registry, and then connects to the VPS over SSH. After a successful deployment it promotes that immutable image to the `main` tag. Production workflows are serialized, stale releases are rejected, and the server restores the previously running image and deployment bundle when either the container or public health check fails. Manual runs deploy only when dispatched from `main`.
+Pushes to `main` deploy the verified image to `https://hokm.amintronics.uk`. The workflow in `.github/workflows/deploy.yml` runs the unit and integration tests, deployment failure-path checks, typecheck and production build, publishes an immutable multi-architecture (`linux/amd64` and `linux/arm64`) image to GitHub Container Registry, and then connects to the ARM64 VPS over SSH. After a successful deployment it promotes that immutable image to the `main` tag. Production workflows are serialized, stale releases are rejected, and the server restores the previously running image and deployment bundle when either the container or public health check fails. Manual runs deploy only when dispatched from `main`.
 
 The GitHub `production` environment requires these settings:
 

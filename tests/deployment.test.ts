@@ -57,6 +57,8 @@ describe('production deployment', () => {
     expect(workflow).toContain('pnpm typecheck');
     expect(workflow).toContain('pnpm build');
     expect(workflow).toContain('sh deploy/test-deploy.sh');
+    expect(workflow).toContain('docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130');
+    expect(workflow).toContain('platforms: linux/amd64,linux/arm64');
     expect(workflow).toContain('ghcr.io/amtronics/hokm:${{ github.sha }}');
     expect(workflow).toContain('environment: production');
     expect(workflow).toContain('group: production');
