@@ -33,6 +33,16 @@ export class RoomManager {
   if(!input.success) throw new Error('Enter a name between 1 and 24 characters.');
   return input.data;
 }
+ private sameName(left:string,right:string) {
+  return left.toLowerCase()===right.toLowerCase();
+ }
+ private botName(room:Room,seat:Seat,replacing?:Member) {
+  const base=`Bot ${seat+1}`;
+  let candidate=base;
+  let suffix=2;
+  while(room.players.some(player=>player!==replacing && this.sameName(player.name,candidate))) candidate=`${base} (${suffix++})`;
+  return candidate;
+ }
  create(socketId:string,name:string,visibility:RoomVisibility='private',browserId?:string) {
   this.available(socketId); const clean=this.name(name);
   if(visibility!=='public' && visibility!=='private') throw new Error('Choose a valid room visibility.');
@@ -49,6 +59,7 @@ export class RoomManager {
   if(!room) throw new Error('Room not found. Check the code or create a new room.');
   if(room.game) throw new Error('This match has already started.');
   if(room.players.length===4) throw new Error('This room is full.');
+  if(room.players.some(player=>this.sameName(player.name,clean))) throw new Error('That name is already in use at this table.');
   const seat=([0,1,2,3] as Seat[]).find(s=>!room.players.some(p=>p.seat===s))!;
   const session=this.sessions.issue(code,socketId,browserId);
   const member:HumanMember={id:session.id,kind:'human',session,name:clean,seat,ready:false,disconnectedAt:null,seen:new Set()};
@@ -130,7 +141,7 @@ export class RoomManager {
     if((!command.withBots && room.players.length!==4) || room.players.some(p=>!p.ready || !p.session?.socketId)) throw new Error('All humans must be connected and ready; four are required without bots.');
     const game=newGame(this.deck(),this.hakem());
     if(command.withBots) for(const seat of [0,1,2,3] as Seat[]) {
-     if(!room.players.some(p=>p.seat===seat)) room.players.push({id:randomUUID(),kind:'bot',session:null,name:'Bot '+(seat+1),seat,ready:true,disconnectedAt:null,seen:new Set()});
+     if(!room.players.some(p=>p.seat===seat)) room.players.push({id:randomUUID(),kind:'bot',session:null,name:this.botName(room,seat),seat,ready:true,disconnectedAt:null,seen:new Set()});
     }
     room.game=game;room.endedReason=null;break;
    case 'trump':
@@ -209,7 +220,7 @@ export class RoomManager {
   if(room.game) {
    // Cards, teams and the current turn belong to the seat, not its controller.
    room.players=room.players.map(p=>p===player ? {
-    id:randomUUID(),kind:'bot',session:null,name:'Bot '+(player.seat+1),seat:player.seat,
+    id:randomUUID(),kind:'bot',session:null,name:this.botName(room,player.seat,player),seat:player.seat,
     ready:true,disconnectedAt:null,seen:new Set<string>(),replacedPlayerName:player.name,
    } : p);
   } else {

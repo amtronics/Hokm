@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { RoomManager } from '../server/rooms';
 import { createDeck } from '../shared/rules';
 
-function setup(count = 1) {
+function setup(count = 1, hostName = 'Host') {
   let now = 1000;
   const manager = new RoomManager({ now: () => now, deck: createDeck, hakem: () => 1 });
-  const host = manager.create('s0', 'Host');
+  const host = manager.create('s0', hostName);
   for (let i = 1; i < count; i++) manager.join('s' + i, 'Human ' + i, host.credentials.code);
   const view = (socket = 's0') => manager.views(host.credentials.code).find(v => v.socketId === socket)!.state;
   const act = (input: object, socket = 's0') => manager.command(socket, { ...input, revision: view(socket).revision, requestId: randomUUID() });
@@ -15,6 +15,28 @@ function setup(count = 1) {
 }
 
 describe('Mixed human and bot rooms', () => {
+  it('gives newly added bots unique nicknames when a human uses the default bot name', () => {
+    const s = setup(1, 'bot 2'); s.ready();
+
+    const state = s.act({ type: 'start', withBots: true });
+
+    expect(state.players.map(player => player.name)).toEqual(['bot 2', 'Bot 2 (2)', 'Bot 3', 'Bot 4']);
+  });
+  it('gives a takeover bot a unique nickname when another human uses its default name', () => {
+    const manager = new RoomManager({ deck: createDeck, hakem: () => 1 });
+    const host = manager.create('s0', 'Host');
+    manager.join('s1', 'Bot 1', host.credentials.code);
+    manager.join('s2', 'Friend 2', host.credentials.code);
+    manager.join('s3', 'Friend 3', host.credentials.code);
+    const view = (socket: string) => manager.views(host.credentials.code).find(item => item.socketId === socket)!.state;
+    const act = (socket: string, input: object) => manager.command(socket, { ...input, revision: view(socket).revision, requestId: randomUUID() });
+    for (let seat = 0; seat < 4; seat += 1) act(`s${seat}`, { type: 'ready', ready: true });
+    act('s0', { type: 'start' });
+
+    manager.leave('s0');
+
+    expect(view('s1').players.find(player => player.seat === 0)?.name).toBe('Bot 1 (2)');
+  });
   it.each([1, 2, 3, 4])('starts with %i humans and fills only empty seats', count => {
     const s = setup(count); s.ready();
     const state = s.act({ type: 'start', withBots: true });

@@ -104,6 +104,17 @@ describe('Real Socket.IO boundary',()=>{
   expect(restored.state?.players).toHaveLength(1);
   await replaced;
  });
+ it('rejects a case-insensitive duplicate table nickname without consuming the joiner session',async()=>{
+  const host=await connect();
+  const guest=await connect();
+  const created=await emit(host,'create',{name:'Amin'});
+
+  const duplicate:Reply=await guest.timeout(3000).emitWithAck('join',{name:' AMIN ',code:created.credentials!.code});
+
+  expect(duplicate).toEqual({ok:false,error:'That name is already in use at this table.'});
+  const joined=await emit(guest,'join',{name:'Friend',code:created.credentials!.code});
+  expect(joined.state!.players.map(player=>player.name)).toEqual(['Amin','Friend']);
+ });
  it('delivers personalized state to four people and recovers a disconnected seat',async()=>{
   const browserCookies=await Promise.all([0,1,2,3].map(async()=>({Cookie:await issueBrowserCookie()})));
   const sockets=await Promise.all(browserCookies.map(cookie=>connect(cookie)));

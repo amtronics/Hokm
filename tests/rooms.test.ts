@@ -29,6 +29,36 @@ function finishMatch(s: ReturnType<typeof setup>) {
  expect(steps).toBeLessThan(1200);
 }
 describe('Private multiplayer rooms',()=>{
+ it('rejects a table nickname already in use regardless of case and surrounding whitespace',()=>{
+  const manager=new RoomManager();
+  const host=manager.create('s0','Amin');
+
+  expect(()=>manager.join('s1',' AMIN ',host.credentials.code)).toThrow('That name is already in use at this table.');
+  expect(manager.views(host.credentials.code)[0].state.players.map(player=>player.name)).toEqual(['Amin']);
+  expect(manager.views(host.credentials.code)[0].state.revision).toBe(1);
+ });
+ it('allows a rejected joiner to retry with a unique nickname',()=>{
+  const manager=new RoomManager();
+  const host=manager.create('s0','Amin');
+  expect(()=>manager.join('s1','amin',host.credentials.code)).toThrow();
+
+  const joined=manager.join('s1','Friend',host.credentials.code);
+
+  expect(joined.state.players.map(player=>player.name)).toEqual(['Amin','Friend']);
+ });
+ it('reserves a disconnected lobby nickname until its seat expires',()=>{
+  let now=1_000;
+  const manager=new RoomManager({now:()=>now});
+  const host=manager.create('s0','Host');
+  manager.join('s1','Friend',host.credentials.code);
+  manager.disconnect('s1');
+
+  expect(()=>manager.join('s2','FRIEND',host.credentials.code)).toThrow('That name is already in use at this table.');
+  now=121_000;
+  manager.expire();
+
+  expect(manager.join('s2','FRIEND',host.credentials.code).state.players.map(player=>player.name)).toEqual(['Host','FRIEND']);
+ });
  it('restores the existing player for a browser instead of issuing another seat',()=>{
   const manager=new RoomManager();
   const host=manager.create('first','Same person','private','browser-a');
