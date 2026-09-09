@@ -37,6 +37,9 @@ h2 { margin-bottom: .65rem; font-size: 1.05rem; font-weight: 650; }
 .entry-forms h2 { font-family: Georgia, serif; font-size: 1.6rem; font-weight: 500; margin: 0; }
 .entry-forms label, .join-form label { display: grid; gap: .45rem; font-size: .85rem; font-weight: 650; }
 .entry-forms form > button { width: 100%; }
+.entry-forms .status-region { display: grid; gap: .75rem; }
+.entry-forms .status-region .notice { width: 100%; margin: 0; }
+.entry-forms .status-region .retry-button { width: 100%; margin: 0; }
 .join-form { display: grid; gap: .75rem; padding-top: 1.2rem; border-top: 1px solid var(--line); }
 .visibility-choice { display: grid; gap: .55rem; margin: 0; padding: .9rem; border: 1px solid var(--line); border-radius: 10px; }
 .visibility-choice legend { padding: 0 .2rem; font-size: .85rem; font-weight: 650; }

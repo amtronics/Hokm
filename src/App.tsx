@@ -123,6 +123,7 @@ export function App() {
           </label>
           <button type="submit" disabled={game.pending || !name.trim() || code.trim().length !== 6 || game.connection !== 'connected'}>Join room</button>
         </form>
+        <ConnectionStatus error={game.error} notice={game.notice} connection={game.connection} onRetry={game.retryConnection} revealError />
       </div>
       <PublicTables
         tables={game.tables}
@@ -134,14 +135,20 @@ export function App() {
       />
       </div>
 
-      <ConnectionStatus error={game.error} notice={game.notice} connection={game.connection} onRetry={game.retryConnection} />
     </main>
   );
 }
 
-export function ConnectionStatus({ error, notice, connection, onRetry }: { error: string | null; notice: string | null; connection: string; onRetry: () => void }) {
+export function ConnectionStatus({ error, notice, connection, onRetry, revealError = false }: { error: string | null; notice: string | null; connection: string; onRetry: () => void; revealError?: boolean }) {
+  const statusRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!revealError || !error) return;
+    statusRef.current?.scrollIntoView({ block: 'nearest' });
+    statusRef.current?.focus({ preventScroll: true });
+  }, [error, revealError]);
+
   return (
-    <div className="status-region" aria-live="polite" aria-atomic="true">
+    <div ref={statusRef} className="status-region" aria-live="polite" aria-atomic="true" tabIndex={revealError && error ? -1 : undefined}>
       {connection === 'connecting' && <p className="notice">Connecting to the server...</p>}
       {connection === 'disconnected' && <p className="notice notice--error">Connection lost. Game actions are disabled while reconnecting.</p>}
       {error && <p className="notice notice--error">{error}</p>}

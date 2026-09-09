@@ -176,6 +176,29 @@ test('visitors discover a public table while private tables stay unlisted but ac
   }
 });
 
+test('a public-table entry error is revealed at the bottom of the seat card', async ({ browser }, testInfo) => {
+  test.skip(testInfo.project.name !== 'android-chromium', 'The narrow-screen flow verifies that no manual scroll is needed.');
+  const hostContext = await independentContext(browser, testInfo);
+  const guestContext = await independentContext(browser, testInfo);
+  const host = await hostContext.newPage();
+  const guest = await guestContext.newPage();
+  try {
+    const code = await createPublicTable(host, 'Duplicate Host');
+    await guest.goto('/');
+    await expect(publicTableRow(guest, code)).toBeVisible();
+    await guest.getByRole('textbox', { name: 'Your name', exact: true }).fill('duplicate host');
+
+    await publicTableRow(guest, code).getByRole('button', { name: new RegExp(`Join public table ${code}`) }).click();
+
+    const status = guest.locator('.entry-forms .status-region');
+    await expect(status).toContainText('That name is already in use at this table.');
+    await expect(status).toBeInViewport();
+    await expect(status).toBeFocused();
+  } finally {
+    await Promise.all([hostContext.close(), guestContext.close()]);
+  }
+});
+
 test('keyboard users select private visibility, create a room and join it by code', async ({ browser }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'This keyboard entry flow runs once in desktop Chromium.');
   const hostContext = await independentContext(browser, testInfo);

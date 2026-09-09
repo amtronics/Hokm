@@ -66,6 +66,8 @@ This milestone adds immutable `public` or `private` visibility at room creation.
 
 `useGame` holds discovery independently from private room state and game revisions: table list, loading state, request error, subscription generation and watcher status are not stored in `RoomView`. It restores stored credentials before subscribing, ignores late discovery replies, stops watching before entry and refreshes when returning home or reconnecting. Invite parsing accepts only a normalized six-character code from `/?room=ABC234`; it prefills rather than auto-joins, removes the query after successful entry, never contains a session token, and yields to an existing restored session.
 
+On the home screen, connection and room-entry status appears at the bottom of the Take your seat card. A new error scrolls that status block into view and focuses it, including errors caused by joining from the public-table list farther down the page.
+
 Deferred from the accepted specification: permanent website tables, automatic starts, quick-join matchmaking, accounts, rankings, chat, spectators, passwords, approval queues, moderation tools, custom table names, changing visibility after creation, humans taking over bots, persistent storage, multiple server instances and public deployment.
 
 ## Next milestone

@@ -46,6 +46,9 @@ describe('Card', () => {
 describe('App', () => {
   it('renders accessible create and join controls on the home screen', () => {
     const html = renderToStaticMarkup(createElement(App));
+    const entryStart = html.indexOf('<div class="entry-forms">');
+    const publicTablesStart = html.indexOf('<section class="public-tables"');
+    const entryMarkup = html.slice(entryStart, publicTablesStart);
 
     expect(html).toContain('Public');
     expect(html).toContain('Private');
@@ -56,6 +59,7 @@ describe('App', () => {
     expect(html).toContain('>Create room</button>');
     expect(html).toContain('>Join room</button>');
     expect(html).toContain('aria-live="polite"');
+    expect(entryMarkup.lastIndexOf('class="status-region"')).toBeGreaterThan(entryMarkup.lastIndexOf('>Join room</button>'));
   });
 
   it('offers an explicit retry when connection or resume is stuck', () => {
