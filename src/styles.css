@@ -50,12 +50,15 @@ h2 { margin-bottom: .65rem; font-size: 1.05rem; font-weight: 650; }
 .public-tables-status { display: grid; gap: .75rem; margin: 0; padding: 1rem; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); background: #fffefa; }
 .public-tables-status p { margin: 0; }
 .public-tables-status button { width: fit-content; }
+.public-table-search { display: grid; gap: .45rem; max-width: 24rem; font-size: .85rem; font-weight: 650; }
+.public-table-count { margin: 0; color: var(--muted); font-size: .82rem; }
 .public-table-list { display: grid; gap: .7rem; margin: 0; padding: 0; list-style: none; }
 .public-table { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: .75rem; padding: .85rem 1rem; border: 1px solid var(--line); border-radius: 10px; background: #fffefa; }
 .public-table-details, .public-table-status { display: grid; min-width: 0; gap: .15rem; }
 .public-table-details strong { overflow-wrap: anywhere; }
 .public-table-details span, .public-table-status { color: var(--muted); font-size: .8rem; }
 .public-table-status { text-align: right; white-space: nowrap; }
+.public-tables-more { justify-self: center; }
 .room-share-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
 
 /* Scores and playing surface. */

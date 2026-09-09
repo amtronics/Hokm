@@ -1,12 +1,12 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { Card as CardType, RoomView } from '../shared/types';
+import type { Card as CardType, PublicTableSummary, RoomView } from '../shared/types';
 import { App, ConnectionStatus, inviteCodeFromSearch } from '../src/App';
 import { Card } from '../src/Card';
 import { Hand } from '../src/Hand';
 import { Lobby } from '../src/Lobby';
-import { PublicTables } from '../src/PublicTables';
+import { filterPublicTables, PublicTables } from '../src/PublicTables';
 import { Table } from '../src/Table';
 
 const aceOfSpades: CardType = { id: 'spades-14', suit: 'spades', rank: 14 };
@@ -105,6 +105,38 @@ describe('PublicTables', () => {
       ...callbacks,
     }));
     expect(failed).toContain('>Try again</button>');
+  });
+
+  it('renders only the first 20 matching tables initially and offers more', () => {
+    const tables: PublicTableSummary[] = Array.from({ length: 21 }, (_, index) => ({
+      code: `ABC${String(index).padStart(3, '0')}`,
+      hostName: `Host ${index + 1}`,
+      occupiedSeats: 1,
+      reconnectingSeats: 0,
+    }));
+
+    const html = renderToStaticMarkup(createElement(PublicTables, {
+      tables, loading: false, error: null, disabled: false,
+      ...callbacks,
+    }));
+
+    expect(html.match(/aria-label="Join public table/g)).toHaveLength(20);
+    expect(html).toContain('Host 20');
+    expect(html).not.toContain('Host 21');
+    expect(html).toContain('Showing 20 of 21 matching tables');
+    expect(html).toContain('>Show more</button>');
+  });
+
+  it('filters tables by host name or room code without case sensitivity', () => {
+    const tables: PublicTableSummary[] = [
+      { code: 'ABC234', hostName: 'Amin', occupiedSeats: 3, reconnectingSeats: 0 },
+      { code: 'XYZ567', hostName: 'Bea', occupiedSeats: 2, reconnectingSeats: 0 },
+      { code: 'QRS789', hostName: null, occupiedSeats: 1, reconnectingSeats: 1 },
+    ];
+
+    expect(filterPublicTables(tables, ' AMI ')).toEqual([tables[0]]);
+    expect(filterPublicTables(tables, 'xyz')).toEqual([tables[1]]);
+    expect(filterPublicTables(tables, 'missing')).toEqual([]);
   });
 });
 

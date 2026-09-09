@@ -1,4 +1,25 @@
 import { expect, test, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
+import { io as connectSocket, type Socket } from 'socket.io-client';
+
+async function connectedSocket(): Promise<Socket> {
+  const socket = connectSocket('http://127.0.0.1:3001', { transports: ['websocket'], forceNew: true });
+  await new Promise<void>((resolve, reject) => {
+    socket.once('connect', resolve);
+    socket.once('connect_error', reject);
+  });
+  return socket;
+}
+
+async function socketReply(socket: Socket, event: 'create' | 'join', input: object): Promise<any> {
+  return new Promise((resolve) => socket.emit(event, input, resolve));
+}
+
+async function createSocketTable(name: string): Promise<{ socket: Socket; code: string }> {
+  const socket = await connectedSocket();
+  const reply = await socketReply(socket, 'create', { name, visibility: 'public' });
+  if (!reply.ok) throw new Error(reply.error);
+  return { socket, code: reply.state.code };
+}
 
 function independentContext(browser: Browser, testInfo: TestInfo): Promise<BrowserContext> {
   return browser.newContext({ ...testInfo.project.use, baseURL: 'http://localhost:5173' });
@@ -23,6 +44,39 @@ async function joinPublicTable(page: Page, name: string, code: string): Promise<
 function publicTableRow(page: Page, code: string) {
   return page.locator('.public-table').filter({ has: page.getByText(`Room ${code}`, { exact: true }) });
 }
+
+test('public-table search batches results and keeps live server ordering', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', 'This high-volume discovery flow runs once in desktop Chromium.');
+  test.setTimeout(120000);
+  const hosts = await Promise.all(Array.from({ length: 41 }, (_, index) => createSocketTable(`Batch Host ${index + 1}`)));
+  let guest: Socket | null = null;
+  try {
+    await page.goto('/');
+    const rows = page.locator('.public-table');
+    const search = page.getByRole('searchbox', { name: 'Search tables', exact: true });
+    await expect(rows).toHaveCount(20);
+    await expect(page.getByText('Showing 20 of 41 matching tables', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Show more', exact: true }).click();
+    await expect(rows).toHaveCount(40);
+    await expect(page.getByText('Showing 40 of 41 matching tables', { exact: true })).toBeVisible();
+
+    await search.fill('batch host');
+    await expect(rows).toHaveCount(20);
+    const visibleCodes = await rows.locator('.public-table-details span').allTextContents();
+    const hiddenTable = hosts.find(({ code }) => !visibleCodes.includes(`Room ${code}`));
+    expect(hiddenTable).toBeDefined();
+
+    guest = await connectedSocket();
+    const joinReply = await socketReply(guest, 'join', { name: 'Ordering Guest', code: hiddenTable!.code });
+    expect(joinReply.ok).toBe(true);
+    await expect(rows.first().getByText(`Room ${hiddenTable!.code}`, { exact: true })).toBeVisible();
+    await expect(rows).toHaveCount(20);
+  } finally {
+    guest?.disconnect();
+    hosts.forEach(({ socket }) => socket.disconnect());
+  }
+});
 
 async function pauseOutgoingJoin(page: Page) {
   const queuedJoins: Array<() => void> = [];
