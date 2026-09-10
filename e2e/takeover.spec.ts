@@ -20,12 +20,12 @@ async function enter(host: Page, guest: Page, hostName = 'Departing friend') {
  await guest.getByRole('button', { name: 'Ready', exact: true }).click();
  await host.getByRole('button', { name: 'Ready', exact: true }).click();
  await host.getByRole('button', { name: 'Start with bots', exact: true }).click();
- await expect(guest.getByRole('heading', { name: 'Hokm table', exact: true })).toBeVisible();
+ await expect(guest.getByRole('heading', { name: /^Hokm table/ })).toBeVisible();
 }
 async function step(page: Page) {
  const trump = page.locator('button[aria-label="Choose hearts as trump"]:enabled');
  if (await trump.count()) { await trump.click(); return; }
- const next = page.getByRole('button', { name: 'Next hand', exact: true });
+ const next = page.getByRole('button', { name: /^Next hand/ });
  if (await next.isVisible() && await next.isEnabled()) { await next.click(); return; }
  const card = page.locator('button[data-card-id]:enabled').first();
  if (await card.count()) await card.click();
@@ -70,13 +70,13 @@ test('host leaves, a bot takes over, and the remaining human finishes and rematc
    await step(guest);
    await expect(guest.getByRole('heading', { name: /wins the match/ })).toBeVisible({ timeout: 100 });
   }).toPass({ timeout: 300000, intervals: [100] });
-  await guest.getByRole('button', { name: 'Play again', exact: true }).click();
+  await guest.getByRole('button', { name: /^Play again/ }).click();
   await expect(guest.getByRole('heading', { name: 'Choose a seat', exact: true })).toBeVisible();
   await expect(guest.locator('.seat').filter({ hasText: 'Empty' })).toHaveCount(3);
   await expect(guest.getByRole('button', { name: 'Start with bots', exact: true })).toBeDisabled();
   await guest.getByRole('button', { name: 'Ready', exact: true }).click();
   await guest.getByRole('button', { name: 'Start with bots', exact: true }).click();
-  await expect(guest.getByRole('heading', { name: 'Hokm table', exact: true })).toBeVisible();
+  await expect(guest.getByRole('heading', { name: /^Hokm table/ })).toBeVisible();
  } finally { await hostContext.close(); await guestContext.close(); }
 });
 

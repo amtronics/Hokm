@@ -4,6 +4,7 @@ import { PublicTables } from './PublicTables';
 import { Table } from './Table';
 import { useGame } from './useGame';
 import { Card } from './Card';
+import { Label } from './Label';
 import type { RoomVisibility } from '../shared/types';
 
 export function inviteCodeFromSearch(search: string): string {
@@ -64,7 +65,7 @@ export function App() {
       <div className="home-layout">
       <header className="home-intro">
         <p className="eyebrow">The classic Persian card game</p>
-        <h1>Hokm</h1>
+        <h1><Label text="Hokm" /></h1>
         <p>Browse public tables, create a room, or join friends with a code or invite link.</p>
         <div className="home-cards" aria-hidden="true">
           <Card card={{ id: 'hearts-13', suit: 'hearts', rank: 13 }} readonly />

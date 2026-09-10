@@ -1,6 +1,7 @@
 import type { Action } from '../shared/protocol';
 import type { RoomView, Seat } from '../shared/types';
 import { tablePosition } from './table-layout';
+import { Label } from './Label';
 import { TEAM_CLASSES, TEAM_NAMES, teamForSeat } from './teams';
 
 export interface LobbyProps {
@@ -41,7 +42,7 @@ export function Lobby({ state, pending, onCommand, onLeave, onCopyCode, onCopyIn
         <p className="hint">Teammates sit opposite: seats 1 and 3 play against seats 2 and 4. Select an occupied seat to swap with that player. Everyone must ready again after seats change.</p>
         </div>
         <div className="seat-grid">
-          <div className="lobby-center" aria-hidden="true"><strong>HOKM</strong><span>Four seats. Two teams.</span></div>
+          <div className="lobby-center" aria-hidden="true"><strong><Label text="HOKM" /></strong><span>Four seats. Two teams.</span></div>
           {([0, 1, 2, 3] as Seat[]).map((seat) => {
             const player = state.players.find((candidate) => candidate.seat === seat);
             const isSelf = player?.id === state.selfId;

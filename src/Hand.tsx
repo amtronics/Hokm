@@ -1,5 +1,6 @@
 import type { Card as CardType, Suit } from '../shared/types';
 import { Card } from './Card';
+import { Label } from './Label';
 
 const handSuitOrder: Record<Suit, number> = { clubs: 0, diamonds: 1, spades: 2, hearts: 3 };
 
@@ -20,7 +21,8 @@ export function Hand({ cards, legalCardIds, canPlay, pending, onPlay }: HandProp
   return (
     <section className="hand" aria-labelledby="your-hand-title">
       <div className="hand-heading">
-        <h2 id="your-hand-title">Your hand <span className="hand-count">{cards.length}</span></h2>
+        <h2 id="your-hand-title"><Label text="Your hand" /></h2>
+        <span className="hand-count">{cards.length}</span>
         <p className="hint">{canPlay && !pending ? 'Choose a highlighted card to play.' : cards.length ? 'Your cards are private.' : 'Waiting for the deal.'}</p>
       </div>
       <div className="card-grid">

@@ -229,3 +229,25 @@ button.card:hover:not(:disabled) { background: #fff4ce; box-shadow: 0 0 0 2px #a
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* Keep each English/Persian label together, with isolated RTL text. */
+.bilingual { display: inline-flex; align-items: baseline; gap: .4em; white-space: nowrap; }
+.persian { font-family: Arial, "Segoe UI", sans-serif; font-size: 1em; font-weight: inherit; line-height: inherit; letter-spacing: normal; }
+.scoreboard .bilingual, .lobby-center .bilingual, .trump-choice .bilingual { font-size: inherit; }
+.team-score > span:first-child { flex-wrap: wrap; }
+.team-score strong .bilingual { color: inherit; }
+.trump-status > .bilingual { justify-content: center; }
+.lobby-center strong { font-size: clamp(.8rem, 2.2vw, 1.4rem); }
+.hand-heading { justify-content: flex-start; }
+.hand-heading .hint { margin-left: auto; }
+.trump-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.trump-choice { flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .scoreboard { grid-template-columns: 1fr; }
+  .scoreboard > div + div { border-left: 0; border-top: 1px solid var(--line); }
+  .scoreboard > div { padding: .65rem; }
+  .scoreboard span { font-size: .78rem; }
+  .room-header h1 { font-size: clamp(1.3rem, 4.8vw, 1.9rem); }
+  .home-intro h1 { font-size: clamp(2.5rem, 10vw, 4rem); }
+  .player .bilingual { gap: .25em; }
+}

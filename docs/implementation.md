@@ -3,6 +3,9 @@
 Milestone 1 scope: four humans in private rooms on mobile and PC browsers. Plain text cards and suit symbols, no image generation. English interface. Bots fill seats in milestone 2.
 
 ## Architecture
+
+Key headings and game labels now display English and Persian on the same line using the shared Label component. Persian uses a regular system font at the English label's size, with language and RTL isolation. This covers Hokm branding, teams, trump and suits, tricks, points, hand headings, turn labels, partner/Hakem labels, and next-hand/rematch controls. At narrow widths the scoreboard stacks to keep bilingual labels together. No web font download is required.
+
 React/TypeScript/Vite client, Node/Express/Socket.IO authoritative server, pure shared rules. Rooms use server memory; restart ends rooms. The initial folder contained only AGENTS.md, with no existing dependencies, code, tests or Git repository. Work remains directly in this project; no branch or remote publication was created.
 
 The shared types and validated protocol define the client/server contract. RoomManager owns membership, ready state, command revisions and reconnect deadlines. Rules receive server-shuffled decks; the frontend receives only its own hand and public information. Seats 0 through 3 go anticlockwise; partners differ by two.

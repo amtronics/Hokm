@@ -24,7 +24,7 @@ async function readyAndStart(pages:Page[]){
   await expect(page.getByRole('button',{name:'Not ready',exact:true})).toBeEnabled();
  }
  await pages[0].getByRole('button',{name:'Start game',exact:true}).click();
- for(const page of pages)await expect(page.getByRole('heading',{name:'Hokm table',exact:true})).toBeVisible();
+ for(const page of pages)await expect(page.getByRole('heading',{name: /^Hokm table/})).toBeVisible();
 }
 async function trumpOwner(pages:Page[]){
  for(let i=0;i<4;i++){await pages[i].bringToFront();const button=pages[i].locator('button[aria-label="Choose hearts as trump"]:enabled');if(await button.count())return i;}
@@ -68,7 +68,7 @@ test('four players can swap partners, deal private hands, reload and play a tric
   }
   expect(new Set(hands.flat()).size).toBe(52);
   await pages[1].reload();
-  await expect(pages[1].getByRole('heading',{name:'Hokm table',exact:true})).toBeVisible();
+  await expect(pages[1].getByRole('heading',{name: /^Hokm table/})).toBeVisible();
   await expect(pages[1].locator('button[data-card-id]')).toHaveCount(13);
   expect(await pages[1].locator('button[data-card-id]').evaluateAll(elements=>elements.map(el=>el.getAttribute('data-card-id')!))).toEqual(hands[1]);
   for(const page of pages){
@@ -100,7 +100,7 @@ test('four human browser sessions finish an entire match and return to the lobby
   let steps=0;
   const host=pages[0];
   while(!(await host.getByRole('heading',{name:/wins the match/}).count()) && steps++<800){
-   const next=host.getByRole('button',{name:'Next hand',exact:true});
+   const next=host.getByRole('button',{name:/^Next hand/});
    if(await next.isVisible()){await next.click();await expect(next).toHaveCount(0);continue;}
    const owner=await trumpOwner(pages);
    if(owner>=0){await pages[owner].bringToFront();await pages[owner].getByRole('button',{name:'Choose hearts as trump',exact:true}).click();continue;}
@@ -108,7 +108,7 @@ test('four human browser sessions finish an entire match and return to the lobby
   }
   expect(steps).toBeLessThan(800);
   await expect(host.getByRole('heading',{name:/wins the match/})).toBeVisible();
-  await host.getByRole('button',{name:'Play again',exact:true}).click();
+  await host.getByRole('button',{name:/^Play again/}).click();
   for(const page of pages){ await page.bringToFront();
    await expect(page.getByRole('heading',{name:'Choose a seat',exact:true})).toBeVisible();
    await expect(page.getByRole('button',{name:'Ready',exact:true})).toBeEnabled();

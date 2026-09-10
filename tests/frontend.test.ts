@@ -320,8 +320,8 @@ describe('graphical table', () => {
   it('anchors a public play beside the correct opponent and identifies both teams by colour', () => {
     const html = render(playing());
     expect(html).toMatch(/class="played-card played-card--right"[^>]*data-seat="1"/);
-    expect(html).toContain('Blue · Your team');
-    expect(html).toContain('Orange · Opponents');
+    expect(html.replace(/<[^>]+>/g, '')).toContain('Blue · Your team');
+    expect(html.replace(/<[^>]+>/g, '')).toContain('Orange · Opponents');
     expect(html).toMatch(/class="team-score team--blue"/);
     expect(html).toMatch(/class="team-score team--orange"/);
     expect(html).toMatch(/class="player player--bottom team--blue player--turn"/);
@@ -433,7 +433,7 @@ describe('PlayerSeat team treatment', () => {
     }));
 
     expect(html).toContain('<span class="sr-only">Blue team</span>');
-    expect(html).toContain('<span class="player-team">Partner</span>');
+    expect(html).toMatch(/class="player-team"[^]*?Partner/);
     expect(html).not.toContain('class="team-dot"');
   });
 });
