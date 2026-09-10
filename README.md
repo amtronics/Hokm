@@ -84,7 +84,7 @@ The VPS stores `compose.yaml`, `Caddyfile` and `deploy.sh` in `/opt/hokm`. Each 
 To deploy a previously published image manually on the VPS:
 
 ```sh
-HOKM_IMAGE=ghcr.io/amtronics/hokm:<full-commit-sha> /opt/hokm/deploy.sh
+HOKM_IMAGE=ghcr.io/streethello/hokm:<full-commit-sha> /opt/hokm/deploy.sh
 ```
 
 The same command performs a rollback when given the last known-good commit SHA. Confirm the result with `curl --fail https://hokm.amintronics.uk/health`.

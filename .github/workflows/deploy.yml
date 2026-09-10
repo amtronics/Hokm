@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/amtronics/hokm:${{ github.sha }}
+  IMAGE: ghcr.io/streethello/hokm:${{ github.sha }}
 
 jobs:
   verify-and-publish:
@@ -72,7 +72,7 @@ jobs:
           push: true
           platforms: linux/amd64,linux/arm64
           tags: |
-            ghcr.io/amtronics/hokm:${{ github.sha }}
+            ghcr.io/streethello/hokm:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -182,4 +182,4 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Promote deployed image to main
-        run: docker buildx imagetools create --tag ghcr.io/amtronics/hokm:main "$IMAGE"
+        run: docker buildx imagetools create --tag ghcr.io/streethello/hokm:main "$IMAGE"
