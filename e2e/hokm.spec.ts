@@ -14,7 +14,17 @@ async function table(browser:Browser,testInfo:TestInfo) {
    await page.getByRole('textbox',{name:'Room code',exact:true}).fill(code);
    await page.getByRole('button',{name:'Join room',exact:true}).click();
   }
-  await expect(page.getByRole('heading',{name:'Choose a seat',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Choose a seat.*انتخاب صندلی/ })).toBeVisible();
+  await expect(page.locator('.felt-table.lobby-table')).toBeVisible();
+  await expect(page.locator('.lobby-seat .player-avatar')).toHaveCount(4);
+  await expect(page.locator('.lobby-seat .player-team')).toBeVisible();
+  if (i === 0) {
+   for (const team of ['blue', 'orange']) {
+    const halo = page.locator(`.lobby-seat--empty.team--${team} .player-avatar`).first();
+    await expect(halo).toBeVisible();
+    expect(await halo.evaluate(element => getComputedStyle(element).borderStyle)).toBe('solid');
+   }
+  }
  }
  return {contexts,pages,errors};
 }
@@ -110,7 +120,7 @@ test('four human browser sessions finish an entire match and return to the lobby
   await expect(host.getByRole('heading',{name:/wins the match/})).toBeVisible();
   await host.getByRole('button',{name:/^Play again/}).click();
   for(const page of pages){ await page.bringToFront();
-   await expect(page.getByRole('heading',{name:'Choose a seat',exact:true})).toBeVisible();
+   await expect(page.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
    await expect(page.getByRole('button',{name:'Ready',exact:true})).toBeEnabled();
   }
   expect(errors).toEqual([]);

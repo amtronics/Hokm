@@ -140,22 +140,16 @@ button.card:hover:not(:disabled) { background: #fff4ce; box-shadow: 0 0 0 2px #a
 .result { padding: 1.4rem; border: 1px solid #c4ab6d; border-radius: 14px; background: #fff6db; text-align: center; }
 .result h2 { font-family: Georgia, serif; font-size: 1.7rem; font-weight: 500; }
 
-/* Lobby seats use the same viewer-relative compass as the table. */
+/* Lobby seats reuse the game table and player presentation. */
 .shell--lobby { max-width: 54rem; }
 .lobby-intro { text-align: center; margin: 1.5rem 0; }
 .lobby-intro h2 { font-family: Georgia, serif; font-size: 1.9rem; font-weight: 500; }
 .lobby-intro p { max-width: 37rem; margin: 0 auto; }
-.seat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, auto); gap: .7rem; padding: 1.5rem; border: 4px solid #c9bb99; border-radius: 50px; background: radial-gradient(ellipse, #24654e, #124634); }
-.seat { display: grid; gap: .3rem; align-content: center; min-width: 0; padding: 1rem .6rem; border: 1px solid #92aa91; color: var(--ink); background: #fffdf1; text-align: center; overflow-wrap: anywhere; box-shadow: inset 0 4px var(--team-color); }
-.seat:hover:not(:disabled) { background: #f9edc9; }
-.seat--self:disabled { border: 2px solid var(--gold); background: #f7e9bf; opacity: 1; }
-.seat strong { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; }
-.seat > span { font-size: .84rem; }
-.seat .seat-team, .seat .seat-ready { font-size: .7rem; color: var(--muted); }
-.seat--top { grid-area: 1 / 2; }
-.seat--right { grid-area: 2 / 3; }
-.seat--bottom { grid-area: 3 / 2; }
-.seat--left { grid-area: 2 / 1; }
+.lobby-instruction { display: flex; flex-wrap: wrap; justify-content: center; gap: .25em .55em; }
+.lobby-seat { color: inherit; cursor: pointer; }
+.lobby-seat:hover:not(:disabled) { border-color: var(--gold); background: #092e24; box-shadow: 0 0 0 3px #dfbc7010; }
+.lobby-seat--self:disabled { border-color: var(--gold); opacity: 1; cursor: default; }
+.lobby-seat--empty .player-tag { background: #f2e4be; color: #183f31; }
 .lobby-center { grid-area: 2 / 2; display: grid; place-content: center; text-align: center; color: #e6dcb9; }
 .lobby-center strong { font-family: Georgia, serif; font-size: 1.4rem; font-weight: 500; letter-spacing: .1em; }
 .lobby-center span { font-size: .65rem; }
@@ -213,10 +207,6 @@ button.card:hover:not(:disabled) { background: #fff4ce; box-shadow: 0 0 0 2px #a
   .card-corner { left: 4px; top: 4px; font-size: .55rem; }
   .card-corner--bottom { left: auto; top: auto; right: 4px; bottom: 4px; }
   .card-rank { font-size: .9rem; }
-  .seat-grid { gap: .45rem; padding: .85rem .55rem; border-radius: 35px; }
-  .seat { padding: .75rem .25rem; }
-  .seat > span { font-size: .73rem; }
-  .seat .seat-team, .seat .seat-ready { font-size: .62rem; }
   .lobby-center strong { font-size: 1.05rem; }
   .lobby-center span { font-size: .6rem; }
   .actions { display: grid; grid-template-columns: 1fr 1fr; }

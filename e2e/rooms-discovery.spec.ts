@@ -49,7 +49,7 @@ async function joinPublicTable(page: Page, name: string, code: string): Promise<
   const row = publicTableRow(page, code);
   await expect(row).toBeVisible();
   await row.getByRole('button', { name: new RegExp(`Join public table ${code}`) }).click();
-  await expect(page.getByRole('heading', { name: 'Choose a seat', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
 }
 
 function publicTableRow(page: Page, code: string) {
@@ -147,7 +147,7 @@ test('visitors discover a public table while private tables stay unlisted but ac
     await expect(publicTableRow(visitor, privateCode)).toHaveCount(0);
     await visitor.getByRole('textbox', { name: 'Your name', exact: true }).fill('Visitor');
     await visitor.getByRole('button', { name: new RegExp(`Join public table ${publicCode}`) }).click();
-    await expect(visitor.getByRole('heading', { name: 'Choose a seat', exact: true })).toBeVisible();
+    await expect(visitor.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
 
     await invitee.goto(`/?room=${privateCode.toLowerCase()}`);
     await expect(invitee.getByText(`Join room ${privateCode}`, { exact: true })).toBeVisible();
@@ -271,7 +271,7 @@ test('only one visitor claims the final public seat and full tables leave discov
     await Promise.all([firstJoinBoundary.release(), secondJoinBoundary.release()]);
 
     const contenderSeats = [firstContender, secondContender].map((page) =>
-      page.getByRole('heading', { name: 'Choose a seat', exact: true }),
+      page.getByRole('heading', { name: /Choose a seat/ }),
     );
     await expect.poll(async () => {
       const visible = await Promise.all(contenderSeats.map((seat) => seat.isVisible()));
@@ -280,7 +280,7 @@ test('only one visitor claims the final public seat and full tables leave discov
     const firstWon = await contenderSeats[0].isVisible();
     const winner = firstWon ? firstContender : secondContender;
     const loser = firstWon ? secondContender : firstContender;
-    await expect(winner.getByRole('heading', { name: 'Choose a seat', exact: true })).toBeVisible();
+    await expect(winner.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
     await expect(loser.getByRole('heading', { name: 'Hokm', exact: true })).toBeVisible();
     await expect(loser.locator('.notice--error')).toContainText(/full/i);
     await expect(watcherRow).toHaveCount(0);
@@ -321,7 +321,7 @@ test('discovery reports a reconnecting public guest until that guest restores th
       sessionStorage.setItem('hokm.credentials', storedCredentials);
     }, credentials!);
     await restoredGuest.goto('/');
-    await expect(restoredGuest.getByRole('heading', { name: 'Choose a seat', exact: true })).toBeVisible();
+    await expect(restoredGuest.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
     await expect(restoredGuest.getByRole('heading', { name: `Room ${code}`, exact: true })).toBeVisible();
     await expect(restoredGuest.getByRole('button', { name: originalGuestSeat! })).toBeDisabled();
     await expect(watcherRow).toBeVisible();
@@ -350,7 +350,7 @@ test('public-table controls fit the 360px mobile layout', async ({ browser, page
     await expectUsableTargets(row.getByRole('button', { name: new RegExp(`Join public table ${code}`) }));
     await page.getByRole('textbox', { name: 'Your name', exact: true }).fill('Mobile visitor');
     await row.getByRole('button', { name: new RegExp(`Join public table ${code}`) }).click();
-    await expect(page.getByRole('heading', { name: 'Choose a seat', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
   } finally {
     await hostContext.close();
   }

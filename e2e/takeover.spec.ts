@@ -38,7 +38,7 @@ test('a second tab in one browser profile restores the same seat instead of join
   await first.goto(url);
   await first.getByRole('textbox', { name: 'Your name', exact: true }).fill('One browser');
   await first.getByRole('button', { name: 'Create room', exact: true }).click();
-  await expect(first.getByRole('heading', { name: 'Choose a seat', exact: true })).toBeVisible();
+  await expect(first.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
   expect(await context.cookies(url)).toContainEqual(expect.objectContaining({
    name: 'hokm-browser', httpOnly: true, sameSite: 'Strict', path: '/',
   }));
@@ -46,9 +46,9 @@ test('a second tab in one browser profile restores the same seat instead of join
   const second = await context.newPage();
   await second.goto(url);
 
-  await expect(second.getByRole('heading', { name: 'Choose a seat', exact: true })).toBeVisible();
-  await expect(second.locator('.seat').filter({ hasText: 'One browser (you)' })).toHaveCount(1);
-  await expect(second.locator('.seat').filter({ hasText: 'Empty' })).toHaveCount(3);
+  await expect(second.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
+  await expect(second.locator('.lobby-seat').filter({ hasText: 'One browser (you)' })).toHaveCount(1);
+  await expect(second.locator('.lobby-seat').filter({ hasText: 'Empty' })).toHaveCount(3);
   await expect(first.getByRole('heading', { name: 'Seat opened elsewhere', exact: true })).toBeVisible();
  } finally { await context.close(); }
 });
@@ -71,8 +71,8 @@ test('host leaves, a bot takes over, and the remaining human finishes and rematc
    await expect(guest.getByRole('heading', { name: /wins the match/ })).toBeVisible({ timeout: 100 });
   }).toPass({ timeout: 300000, intervals: [100] });
   await guest.getByRole('button', { name: /^Play again/ }).click();
-  await expect(guest.getByRole('heading', { name: 'Choose a seat', exact: true })).toBeVisible();
-  await expect(guest.locator('.seat').filter({ hasText: 'Empty' })).toHaveCount(3);
+  await expect(guest.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
+  await expect(guest.locator('.lobby-seat').filter({ hasText: 'Empty' })).toHaveCount(3);
   await expect(guest.getByRole('button', { name: 'Start with bots', exact: true })).toBeDisabled();
   await guest.getByRole('button', { name: 'Ready', exact: true }).click();
   await guest.getByRole('button', { name: 'Start with bots', exact: true }).click();

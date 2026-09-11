@@ -191,6 +191,29 @@ describe('Hand', () => {
 });
 
 describe('Lobby', () => {
+  it('uses the game-table presentation for bilingual seat selection', () => {
+    const html = renderToStaticMarkup(createElement(Lobby, {
+      state: room(),
+      pending: false,
+      onCommand: () => undefined,
+      onLeave: () => undefined,
+      onCopyCode: () => undefined,
+      onCopyInviteLink: () => undefined,
+    }));
+    const text = html.replace(/<[^>]+>/g, '');
+
+    expect(text).toContain('Choose a seat انتخاب صندلی');
+    expect(text).toContain('Partner یار شما');
+    expect(text).toContain('Select an occupied seat to swap with that player.');
+    expect(text).toContain('برای جابه‌جایی با آن بازیکن، یک صندلی اشغال‌شده را انتخاب کنید.');
+    expect(text).not.toContain('Teammates sit opposite');
+    expect(text).not.toContain('Everyone must ready again');
+    expect(html).toContain('class="felt-table lobby-table"');
+    expect(html).toMatch(/class="[^"]*player--bottom[^"]*team--blue[^"]*"/);
+    expect(html).toMatch(/class="[^"]*player-avatar[^"]*"/);
+    expect(html).toContain('aria-label="Swap seats with Bea"');
+  });
+
   it('allows a ready host to start only when four connected players are ready', () => {
     const html = renderToStaticMarkup(createElement(Lobby, {
       state: room(),
@@ -208,13 +231,11 @@ describe('Lobby', () => {
     expect(html).toMatch(/>Start game<\/button>/);
     expect(html).not.toMatch(/<button[^>]*disabled[^>]*>Start game<\/button>/);
     expect(html).toContain('Seat 1');
-    expect(html).toContain('Teammates sit opposite');
-    expect(html).toContain('Blue · Seat 1');
-    expect(html).toContain('Orange · Seat 2');
-    expect(html).toMatch(/class="seat seat--bottom team--blue seat--self"/);
-    expect(html).toMatch(/class="seat seat--right team--orange"/);
+    expect(html).toContain('Blue team, seat 1');
+    expect(html).toContain('Orange team, seat 2');
+    expect(html).toMatch(/class="player player--bottom team--blue lobby-seat lobby-seat--self"/);
+    expect(html).toMatch(/class="player player--right team--orange lobby-seat"/);
     expect(html).toContain('aria-label="Swap seats with Bea"');
-    expect(html).toContain('Everyone must ready again after seats change.');
   });
 
   it('keeps start disabled until every seat has a connected ready player', () => {

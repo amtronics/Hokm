@@ -71,10 +71,10 @@ test('one human finishes a bot match and starts another from the lobby',async({p
   await expect(page.getByRole('heading',{name:/wins the match/})).toBeVisible({timeout:100});
  }).toPass({timeout:330000,intervals:[100]});
  await page.getByRole('button',{name:/^Play again/}).click();
- await expect(page.getByRole('heading',{name:'Choose a seat',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
  await expect(page.getByRole('button',{name:'Ready',exact:true})).toBeEnabled();
  await expect(page.getByRole('button',{name:'Start with bots',exact:true})).toBeDisabled();
- await expect(page.locator('.seat').filter({hasText:'Empty'})).toHaveCount(3);
+ await expect(page.locator('.lobby-seat').filter({hasText:'Empty'})).toHaveCount(3);
  await page.getByRole('button',{name:'Ready',exact:true}).click();
  await page.getByRole('button',{name:'Start with bots',exact:true}).click();
  await expect(page.getByRole('heading',{name: /^Hokm table/})).toBeVisible();

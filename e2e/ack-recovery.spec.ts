@@ -42,10 +42,10 @@ test('ack recovery preserves late create credentials and reloads the room', asyn
   await page.getByRole('button', { name: 'Create room', exact: true }).click();
   await delay.waitUntilDelayed();
 
-  await expect(page.getByRole('heading', { name: 'Choose a seat', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('hokm.credentials'))).not.toBeNull();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Choose a seat', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
 });
 
 test('ack recovery reconciles a leave that completed before its delayed acknowledgement', async ({ page }) => {
@@ -53,7 +53,7 @@ test('ack recovery reconciles a leave that completed before its delayed acknowle
   await openHome(page, delay);
   await page.getByRole('textbox', { name: 'Your name', exact: true }).fill('Delayed leave');
   await page.getByRole('button', { name: 'Create room', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Choose a seat', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
 
   delay.arm();
   await page.getByRole('button', { name: 'Leave room', exact: true }).click();

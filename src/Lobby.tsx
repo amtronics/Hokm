@@ -38,28 +38,34 @@ export function Lobby({ state, pending, onCommand, onLeave, onCopyCode, onCopyIn
 
       <section aria-labelledby="seats-title">
         <div className="lobby-intro">
-        <h2 id="seats-title">Choose a seat</h2>
-        <p className="hint">Teammates sit opposite: seats 1 and 3 play against seats 2 and 4. Select an occupied seat to swap with that player. Everyone must ready again after seats change.</p>
+        <h2 id="seats-title"><Label text="Choose a seat" /></h2>
+        <p className="hint lobby-instruction">
+          <span>Select an occupied seat to swap with that player.</span>
+          <bdi className="persian" lang="fa" dir="rtl">برای جابه‌جایی با آن بازیکن، یک صندلی اشغال‌شده را انتخاب کنید.</bdi>
+        </p>
         </div>
-        <div className="seat-grid">
-          <div className="lobby-center" aria-hidden="true"><strong><Label text="HOKM" /></strong><span>Four seats. Two teams.</span></div>
+        <div className="felt-table lobby-table" aria-label="Players and seat selection">
+          <div className="current-trick lobby-center" aria-hidden="true"><strong><Label text="HOKM" /></strong><span>Four seats. Two teams.</span></div>
           {([0, 1, 2, 3] as Seat[]).map((seat) => {
             const player = state.players.find((candidate) => candidate.seat === seat);
             const isSelf = player?.id === state.selfId;
             const team = teamForSeat(seat);
+            const isPartner = !isSelf && team === teamForSeat(state.selfSeat);
             return (
               <button
                 type="button"
-                className={`seat seat--${tablePosition(seat, state.selfSeat)} ${TEAM_CLASSES[team]}${isSelf ? ' seat--self' : ''}`}
+                className={`player player--${tablePosition(seat, state.selfSeat)} ${TEAM_CLASSES[team]} lobby-seat${isSelf ? ' lobby-seat--self' : ''}${player ? '' : ' lobby-seat--empty'}`}
                 key={seat}
                 disabled={pending || isSelf}
                 onClick={() => onCommand({ type: 'seat', seat })}
                 aria-label={isSelf ? `Seat ${seat + 1}, ${player.name}, your seat` : player ? `Swap seats with ${player.name}` : `Move to empty seat ${seat + 1}`}
               >
-                <strong>Seat {seat + 1}</strong>
-                <span className="seat-team"><span className="team-dot" aria-hidden="true" />{TEAM_NAMES[team]}{!isSelf && team === teamForSeat(state.selfSeat) ? ' · Partner' : ''} · Seat {seat + 1}</span>
-                <span>{player ? `${player.name}${isSelf ? ' (you)' : ''}` : 'Empty'}</span>
-                {player && <span className="seat-ready">{player.connected ? (player.ready ? '✓ Ready' : 'Not ready') : 'Disconnected'}</span>}
+                <span className="sr-only">{TEAM_NAMES[team]} team, seat {seat + 1}</span>
+                <span className="player-avatar" aria-hidden="true">{player ? player.name.slice(0, 1).toUpperCase() : seat + 1}</span>
+                <strong>{player ? `${player.name}${isSelf ? ' (you)' : ''}` : `Empty seat ${seat + 1}`}</strong>
+                {isPartner && <span className="player-team"><Label text="Partner" /></span>}
+                <span className="player-count">Seat {seat + 1}</span>
+                <span className="player-tag">{player ? (player.connected ? (player.ready ? 'Ready' : 'Not ready') : 'Disconnected') : 'Choose seat'}</span>
               </button>
             );
           })}
