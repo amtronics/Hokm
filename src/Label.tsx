@@ -14,7 +14,7 @@ const persian = {
   "Partner": "\u06cc\u0627\u0631 \u0634\u0645\u0627",
   "Hakem": "\u062d\u0627\u06a9\u0645",
   "points": "\u0627\u0645\u062a\u06cc\u0627\u0632",
-  "tricks": "\u062f\u0633\u062a\u200c\u0647\u0627\u06cc \u0628\u0631\u062f\u0647",
+  "Tricks": "\u062f\u0633\u062a",
   "Next hand": "\u062f\u0633\u062a \u0628\u0639\u062f",
   "Play again": "\u0628\u0627\u0632\u06cc \u062f\u0648\u0628\u0627\u0631\u0647",
   "spades": "\u067e\u06cc\u06a9",
@@ -23,6 +23,6 @@ const persian = {
   "clubs": "\u06af\u0634\u0646\u06cc\u0632"
 } as const;
 
-export function Label({ text }: { text: keyof typeof persian }) {
-  return <span className="bilingual">{text} <bdi className="persian" lang="fa" dir="rtl">{persian[text]}</bdi></span>;
+export function Label({ text, separator = ' ' }: { text: keyof typeof persian; separator?: string }) {
+  return <span className="bilingual">{text}{separator}<bdi className="persian" lang="fa" dir="rtl">{persian[text]}</bdi></span>;
 }

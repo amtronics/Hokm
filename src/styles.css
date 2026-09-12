@@ -91,9 +91,9 @@ h2 { margin-bottom: .65rem; font-size: 1.05rem; font-weight: 650; }
 .player--turn { background: #092e2460; border-color: var(--gold); box-shadow: 0 0 0 3px #dfbc7010; }
 .player strong { max-width: 100%; overflow-wrap: anywhere; font-size: .84rem; }
 .player-avatar { display: grid; place-items: center; width: 34px; height: 34px; border: 3px solid var(--team-color); border-radius: 50%; background: #e9e2ca; color: #214d3b; font-family: Georgia, serif; font-size: 1.15rem; box-shadow: 0 0 0 3px color-mix(in srgb, var(--team-color) 28%, transparent); }
-.player-team, .player-count { color: #d8e4d9; font-size: .7rem; }
-.player-count { display: inline-flex; align-items: center; gap: .4rem; }
-.card-back { display: inline-block; width: 13px; height: 18px; border: 1px solid #f4e9c3; border-radius: 2px; background: repeating-linear-gradient(45deg, #a78c52 0 2px, #294f42 2px 4px); box-shadow: 2px 0 #98b7a5; }
+.player-team, .player-tricks { color: #d8e4d9; font-size: .7rem; }
+.player-tricks { display: inline-flex; align-items: center; gap: .25rem; }
+.player-tricks > strong { color: #fff7df; font-size: .9rem; font-variant-numeric: tabular-nums; }
 .player-tag { max-width: 100%; overflow-wrap: anywhere; padding: .02rem .4rem; border-radius: 4px; background: #0e352bb0; color: #f2e4be; font-size: .65rem; }
 .player-tag--turn { background: var(--gold); color: #183f31; font-weight: 750; }
 .current-trick { grid-area: 2 / 2; min-width: 0; width: 100%; display: grid; place-items: center; }
@@ -193,7 +193,7 @@ button.card:hover:not(:disabled) { background: #fff4ce; box-shadow: 0 0 0 2px #a
   .felt-table::before { inset: 6px; }
   .player { padding: .3rem .15rem; border-radius: 9px; }
   .player strong { font-size: .7rem; line-height: 1.25; }
-  .player-team, .player-count { font-size: .6rem; }
+  .player-team, .player-tricks { font-size: .6rem; }
   .player-tag { font-size: .6rem; }
   .player-avatar { width: 27px; height: 27px; font-size: .95rem; }
   .trick-cards { grid-template-columns: repeat(3, 50px); }

@@ -300,7 +300,7 @@ describe('Table', () => {
 
     expect(html).toContain('Choose trump');
     expect(html).toMatch(/aria-label="Choose spades as trump"/);
-    expect(html).toContain('Bea: 13 cards');
+    expect(html).toContain('aria-label="Orange team, 0 tricks"');
     expect(html).not.toContain('hearts-13');
     expect(html).toContain('aria-label="Players and current trick"');
   });
@@ -349,7 +349,29 @@ describe('graphical table', () => {
     expect(html).toMatch(/class="player player--right team--orange"/);
     expect(html).toContain('class="team-dot" aria-hidden="true"');
     expect(html).toContain('Your turn');
-    expect(html).toContain('aria-label="Bea: 13 cards"');
+    expect(html).toContain('aria-label="Orange team, 1 trick"');
+  });
+
+  it('replaces player card counts with bilingual team trick counts on both teammates', () => {
+    const html = render(playing());
+    const player = (seat: number) => html.match(new RegExp(`<div class="player [^>]+" data-seat="${seat}">[\\s\\S]*?<\\/div>`))?.[0] ?? '';
+
+    for (const seat of [0, 2]) {
+      expect(player(seat)).toContain('aria-label="Blue team, 2 tricks"');
+      expect(player(seat)).toContain('Tricks · <bdi class="persian" lang="fa" dir="rtl">دست</bdi>');
+      expect(player(seat)).not.toContain(' cards');
+      expect(player(seat)).not.toContain('card-back');
+    }
+    for (const seat of [1, 3]) {
+      expect(player(seat)).toContain('aria-label="Orange team, 1 trick"');
+      expect(player(seat)).toContain('Tricks · <bdi class="persian" lang="fa" dir="rtl">دست</bdi>');
+      expect(player(seat)).not.toContain(' cards');
+      expect(player(seat)).not.toContain('card-back');
+    }
+
+    const scoreboard = html.match(/<section class="scoreboard"[\s\S]*?<\/section>/)?.[0] ?? '';
+    expect(scoreboard).not.toContain('tricks');
+    expect(scoreboard).not.toContain('/ 7');
   });
 
   it('shows team colours in the previous trick without seat numbers on player cards', () => {
@@ -439,7 +461,7 @@ describe('graphical table', () => {
 describe('PlayerSeat team treatment', () => {
   it('uses the avatar ring for an opponent team without a visible colour label', () => {
     const html = renderToStaticMarkup(createElement(PlayerSeat, {
-      player: room().players[1], selfSeat: 0, hakem: 0, isTurn: false, cardCount: 13,
+      player: room().players[1], selfSeat: 0, hakem: 0, isTurn: false, teamTricks: 1,
     }));
 
     expect(html).toContain('class="player player--right team--orange"');
@@ -450,7 +472,7 @@ describe('PlayerSeat team treatment', () => {
 
   it('keeps the partner relationship visible without spelling out the team colour', () => {
     const html = renderToStaticMarkup(createElement(PlayerSeat, {
-      player: room().players[2], selfSeat: 0, hakem: 0, isTurn: false, cardCount: 13,
+      player: room().players[2], selfSeat: 0, hakem: 0, isTurn: false, teamTricks: 2,
     }));
 
     expect(html).toContain('<span class="sr-only">Blue team</span>');

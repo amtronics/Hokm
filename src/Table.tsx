@@ -78,9 +78,9 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
       {state.endedReason && <p className="notice notice--error" role="alert">{state.endedReason}</p>}
 
       <section className="scoreboard" aria-label="Game status">
-        <div className="team-score team--blue"><span><span className="team-dot" aria-hidden="true" />Blue · <Label text={state.selfSeat % 2 === 0 ? 'Your team' : 'Opponents'} /></span><strong>{game.scores[0]} <small><Label text="points" /></small></strong><span>{game.tricks[0]} / 7 <Label text="tricks" /></span></div>
+        <div className="team-score team--blue"><span><span className="team-dot" aria-hidden="true" />Blue · <Label text={state.selfSeat % 2 === 0 ? 'Your team' : 'Opponents'} /></span><strong>{game.scores[0]} <small><Label text="points" /></small></strong></div>
         <div className="trump-status"><Label text="Trump" /><strong className={game.trump ? `suit--${game.trump}` : undefined}>{game.trump ? suitSymbols[game.trump] : '—'}</strong><span>{game.trump ? <Label text={game.trump} /> : 'Not chosen'}</span></div>
-        <div className="team-score team--orange"><span><span className="team-dot" aria-hidden="true" />Orange · <Label text={state.selfSeat % 2 === 1 ? 'Your team' : 'Opponents'} /></span><strong>{game.scores[1]} <small><Label text="points" /></small></strong><span>{game.tricks[1]} / 7 <Label text="tricks" /></span></div>
+        <div className="team-score team--orange"><span><span className="team-dot" aria-hidden="true" />Orange · <Label text={state.selfSeat % 2 === 1 ? 'Your team' : 'Opponents'} /></span><strong>{game.scores[1]} <small><Label text="points" /></small></strong></div>
       </section>
 
       {resolvingTrick ? <p className="turn-notice" role="status">Resolving trick…</p> : <p className={`turn-notice${yourTurn ? ' turn-notice--yours' : ''}`} role="status">
@@ -89,7 +89,7 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
 
       <section className="felt-table" aria-label="Players and current trick">
         {state.players.map((player) => (
-          <PlayerSeat key={player.id} player={player} selfSeat={state.selfSeat} hakem={game.hakem} isTurn={takingTurns && player.seat === game.turn} cardCount={player.seat === state.selfSeat ? game.hand.length : player.cardCount} />
+          <PlayerSeat key={player.id} player={player} selfSeat={state.selfSeat} hakem={game.hakem} isTurn={takingTurns && player.seat === game.turn} teamTricks={game.tricks[teamForSeat(player.seat)]} />
         ))}
         <section className="current-trick" aria-labelledby="current-trick-title">
           <h2 id="current-trick-title" className="sr-only"><Label text="Current trick" /></h2>

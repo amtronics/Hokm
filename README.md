@@ -23,7 +23,7 @@ Create a room with a nickname and share its six-character code. Nicknames are tr
 Hakem chooses trump using their first five cards. Legal cards are enabled on your turn; tap/click one to play, or Tab to it and press Enter/Space. The host advances completed hands and returns a completed match to the lobby with Play again. See [the full rules](docs/rules.md).
 
 ## Graphical interface
-You sit at the bottom of the table, your partner sits opposite, and play moves anticlockwise through the opponent on your right. Played cards occupy the matching positions in the centre. Player badges identify the Hakem, bots and disconnected players; opponents reveal only their card counts. Team labels identify your side of the scoreboard.
+You sit at the bottom of the table, your partner sits opposite, and play moves anticlockwise through the opponent on your right. Played cards occupy the matching positions in the centre. Player badges identify the Hakem, bots and disconnected players; every player box repeats that team's current trick count in English and Persian. Team labels identify your side of the scoreboard.
 
 Your hand is automatically grouped by Clubs, Diamonds, Spades, then Hearts, with each suit ordered from Ace down to 2, regardless of trump. Green borders mark playable cards. The hand wraps into rows on phones so every card remains a separate touch target. The previous trick's winner stays visible; expand **View the four cards** to inspect it. Keyboard focus is visible and reduced-motion preferences disable decorative transitions. The lobby uses the same seating arrangement, including after swaps.
 
