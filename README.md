@@ -74,6 +74,8 @@ The image runs as the unprivileged node user. HTTPS termination belongs to the h
 
 Pushes to `main` deploy the verified image to `https://hokm.amintronics.uk`. The workflow in `.github/workflows/deploy.yml` runs the unit and integration tests, deployment failure-path checks, typecheck and production build, publishes an immutable multi-architecture (`linux/amd64` and `linux/arm64`) image to GitHub Container Registry, and then connects to the ARM64 VPS over SSH. After a successful deployment it promotes that immutable image to the `main` tag. Production workflows are serialized, stale releases are rejected, and the server restores the previously running image and deployment bundle when either the container or public health check fails. Manual runs deploy only when dispatched from `main`.
 
+The image namespace is derived from the current GitHub repository and lowercased (currently `ghcr.io/amtronics/hokm`). The same resolved immutable image is passed between publishing, deployment and tag promotion, so a repository transfer or rename does not leave an old registry owner hardcoded in the workflow.
+
 The GitHub `production` environment requires these settings:
 
 - Secret `VPS_SSH_PRIVATE_KEY`: the dedicated Ed25519 deployment private key.
@@ -88,7 +90,7 @@ The VPS stores `compose.yaml`, `Caddyfile` and `deploy.sh` in `/opt/hokm`. Each 
 To deploy a previously published image manually on the VPS:
 
 ```sh
-HOKM_IMAGE=ghcr.io/streethello/hokm:<full-commit-sha> /opt/hokm/deploy.sh
+HOKM_IMAGE=ghcr.io/amtronics/hokm:<full-commit-sha> /opt/hokm/deploy.sh
 ```
 
 The same command performs a rollback when given the last known-good commit SHA. Confirm the result with `curl --fail https://hokm.amintronics.uk/health`.

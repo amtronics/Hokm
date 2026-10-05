@@ -59,7 +59,10 @@ describe('production deployment', () => {
     expect(workflow).toContain('sh deploy/test-deploy.sh');
     expect(workflow).toContain('docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130');
     expect(workflow).toContain('platforms: linux/amd64,linux/arm64');
-    expect(workflow).toContain('ghcr.io/streethello/hokm:${{ github.sha }}');
+    expect(workflow).toContain('image="ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_SHA"');
+    expect(workflow).toContain('image: ${{ steps.image.outputs.image }}');
+    expect(workflow).toContain('tags: ${{ steps.image.outputs.image }}');
+    expect(workflow.match(/IMAGE: \$\{\{ needs\.verify-and-publish\.outputs\.image \}\}/g)).toHaveLength(2);
     expect(workflow).toContain('environment: production');
     expect(workflow).toContain('group: production');
     expect(workflow).toContain('timeout-minutes: 15');
@@ -67,8 +70,9 @@ describe('production deployment', () => {
     expect(workflow).not.toContain('ssh-keyscan');
     expect(workflow).not.toContain('StrictHostKeyChecking=no');
     expect(workflow).toContain('StrictHostKeyChecking=yes');
-    expect(workflow).toContain('ghcr.io/streethello/hokm:main');
-    expect(workflow).not.toContain('ghcr.io/amtronics/hokm');
+    expect(workflow).toContain('needs: [verify-and-publish, deploy-production]');
+    expect(workflow).toContain('docker buildx imagetools create --tag "${IMAGE%:*}:main" "$IMAGE"');
+    expect(workflow).not.toMatch(/ghcr\.io\/(?:streethello|amtronics)\//);
     expect(workflow).toContain('/opt/hokm/compose.yaml.next');
   });
 });
