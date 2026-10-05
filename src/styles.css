@@ -17,6 +17,8 @@ h2 { margin-bottom: .65rem; font-size: 1.05rem; font-weight: 650; }
 .shell--table { display: grid; gap: 1rem; }
 .eyebrow { margin-bottom: .5rem; color: var(--muted); font-size: .7rem; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
 .hint { color: var(--muted); font-size: .87rem; }
+.code-hint { margin: 0; font-weight: 400; }
+.code-hint--error { color: #802f34; }
 .room-header, .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
 .room-header { margin-bottom: .65rem; }
 .actions { justify-content: flex-start; margin-top: 1.5rem; }
@@ -37,6 +39,7 @@ h2 { margin-bottom: .65rem; font-size: 1.05rem; font-weight: 650; }
 .entry-forms h2 { font-family: Georgia, serif; font-size: 1.6rem; font-weight: 500; margin: 0; }
 .entry-forms label, .join-form label { display: grid; gap: .45rem; font-size: .85rem; font-weight: 650; }
 .entry-forms form > button { width: 100%; }
+.entry-forms form { display: grid; gap: .85rem; }
 .entry-forms .status-region { display: grid; gap: .75rem; }
 .entry-forms .status-region .notice { width: 100%; margin: 0; }
 .entry-forms .status-region .retry-button { width: 100%; margin: 0; }
@@ -46,7 +49,6 @@ h2 { margin-bottom: .65rem; font-size: 1.05rem; font-weight: 650; }
 .visibility-choice p { margin: 0; color: var(--muted); font-size: .78rem; }
 .visibility-choice label { display: flex; align-items: center; gap: .55rem; font-size: .85rem; font-weight: 650; }
 .visibility-choice input[type="radio"] { width: 1.1rem; min-height: 1.1rem; margin: 0; accent-color: var(--felt); }
-.invite-notice { margin: 0; color: var(--felt); font-size: .82rem; font-weight: 650; }
 .public-tables { display: grid; gap: 1rem; grid-column: 1 / -1; padding: 1.5rem; border: 1px solid var(--line); border-radius: 20px; background: #fffdf8; box-shadow: 0 12px 40px #243b3208; }
 .public-tables-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 .public-tables-heading h2, .public-tables-heading .eyebrow { margin-bottom: 0; }
@@ -98,7 +100,7 @@ h2 { margin-bottom: .65rem; font-size: 1.05rem; font-weight: 650; }
 .player-tag--turn { background: var(--gold); color: #183f31; font-weight: 750; }
 .current-trick { grid-area: 2 / 2; min-width: 0; width: 100%; display: grid; place-items: center; }
 .table-empty { display: grid; gap: .3rem; text-align: center; margin: 0; color: #e0e8d9; font-size: .77rem; }
-.table-empty > span { color: #d8c88c66; font-size: 3rem; line-height: 1; }
+.table-empty > span[aria-hidden] { color: #d8c88c66; font-size: 3rem; line-height: 1; }
 .table-empty small { color: #bfd4c4; font-size: .65rem; }
 .trick-cards { display: grid; grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(3, 57px); place-items: center; }
 .played-card { display: grid; gap: .35rem; min-width: 0; text-align: center; font-size: .75rem; overflow-wrap: anywhere; }
@@ -220,9 +222,30 @@ button.card:hover:not(:disabled) { background: #fff4ce; box-shadow: 0 0 0 2px #a
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
 
-/* Keep each English/Persian label together, with isolated RTL text. */
-.bilingual { display: inline-flex; align-items: baseline; gap: .4em; white-space: nowrap; }
-.persian { font-family: Arial, "Segoe UI", sans-serif; font-size: 1em; font-weight: inherit; line-height: inherit; letter-spacing: normal; }
+/* One readable pattern for both languages, including narrow seats and notices. */
+.bilingual { display: inline-flex; flex-direction: column; align-items: stretch; gap: .15em; max-width: 100%; min-width: 0; white-space: normal; vertical-align: middle; line-height: 1.45; }
+.bilingual > bdi { min-width: 0; overflow-wrap: anywhere; }
+.entry-forms label > .bilingual, .visibility-choice legend > .bilingual { flex-direction: row; align-items: baseline; gap: .6em; }
+.labeled-value { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .5em; max-width: 100%; vertical-align: middle; }
+.labeled-value-content { overflow-wrap: anywhere; }
+.room-context { display: flex; align-items: center; flex-wrap: wrap; gap: 1.5em; }
+.persian { font-family: Tahoma, "Segoe UI", Arial, sans-serif; font-size: 1em; font-weight: inherit; line-height: 1.65; letter-spacing: normal; text-transform: none; }
+button .bilingual, h1 .bilingual, h2 .bilingual { text-align: center; }
+.entry-forms h2 .bilingual, .room-header h1 .bilingual { text-align: start; }
+.home-intro h1 .bilingual { align-items: center; gap: .05em; line-height: 1.1; }
+.home-intro h1 .bilingual > bdi { white-space: nowrap; overflow-wrap: normal; }
+.home-intro h1 .persian { line-height: 1.2; }
+.visibility-choice { min-width: 0; }
+.public-tables-heading { flex-wrap: wrap; }
+.public-table-status { white-space: normal; }
+.public-table-search .hint { font-weight: 400; }
+.player > strong { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: .2em; }
+.player > strong > .bilingual { font-size: .85em; }
+.player-tag { padding: .1rem .3rem; }
+.player-tricks { flex-wrap: wrap; justify-content: center; }
+.notice { overflow-wrap: anywhere; }
+.notice > span:not(.bilingual), .notice > strong { display: block; }
+.notice > span + span, .notice > strong + span { margin-top: .65rem; }
 .scoreboard .bilingual, .lobby-center .bilingual, .trump-choice .bilingual { font-size: inherit; }
 .team-score > span:first-child { flex-wrap: wrap; }
 .team-score strong .bilingual { color: inherit; }
@@ -240,4 +263,12 @@ button.card:hover:not(:disabled) { background: #fff4ce; box-shadow: 0 0 0 2px #a
   .room-header h1 { font-size: clamp(1.3rem, 4.8vw, 1.9rem); }
   .home-intro h1 { font-size: clamp(2.5rem, 10vw, 4rem); }
   .player .bilingual { gap: .25em; }
+}
+@media (max-width: 480px) {
+  .felt-table { grid-template-columns: minmax(0, 1fr) 142px minmax(0, 1fr); grid-template-rows: auto minmax(185px, auto) auto; }
+  .player .bilingual { gap: .08em; }
+  .player-tag { font-size: .64rem; }
+  .table-empty small { font-size: .65rem; }
+  .room-share-actions > button { flex: 1; }
+  .home-layout, .entry-forms, .public-tables { min-width: 0; }
 }

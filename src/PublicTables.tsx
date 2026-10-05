@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { Label, Message, AccessibleLabel, LabeledValue, isolate } from './Label';
+import { useId, useState } from 'react';
 import type { PublicTableSummary } from '../shared/types';
 
 const TABLE_BATCH_SIZE = 20;
@@ -29,6 +30,7 @@ export function PublicTables({
   onJoin,
   onRefresh,
 }: PublicTablesProps) {
+  const labelId = useId();
   const [query, setQuery] = useState('');
   const [visibleLimit, setVisibleLimit] = useState(TABLE_BATCH_SIZE);
   const matchingTables = filterPublicTables(tables, query);
@@ -38,41 +40,41 @@ export function PublicTables({
     <section className="public-tables" aria-labelledby="public-tables-title">
       <div className="public-tables-heading">
         <div>
-          <p className="eyebrow">Find a game</p>
-          <h2 id="public-tables-title">Available public tables</h2>
+          <p className="eyebrow"><Label text="Find a game" /></p>
+          <h2 id="public-tables-title"><Label text="Available public tables" /></h2>
         </div>
-        <button type="button" className="secondary" onClick={onRefresh} disabled={disabled || loading}>Refresh</button>
+        <button type="button" className="secondary" onClick={onRefresh} disabled={disabled || loading}><Label text="Refresh" /></button>
       </div>
 
-      {loading ? <p className="public-tables-status" aria-busy="true">Loading public tables...</p>
+      {loading ? <p className="public-tables-status" aria-busy="true"><Label text="Loading public tables..." /></p>
         : error ? (
           <div className="public-tables-status notice--error" role="alert">
-            <p>{error}</p>
-            <button type="button" onClick={onRefresh} disabled={disabled}>Try again</button>
+            <p><Message text={error} /></p>
+            <button type="button" onClick={onRefresh} disabled={disabled}><Label text="Try again" /></button>
           </div>
         ) : tables.length === 0 ? (
           <div className="public-tables-status">
-            <p>No public tables are waiting right now.</p>
+            <p><Label text="No public tables are waiting right now." /></p>
           </div>
         ) : (
           <>
-            <label className="public-table-search">
-              Search tables
-              <input
+            <label className="public-table-search"><Label text="Search tables" /><input
                 type="search"
-                placeholder="Host name or room code"
+                dir="auto"
+                aria-describedby="public-table-search-hint"
                 value={query}
                 onChange={(event) => {
                   setQuery(event.target.value);
                   setVisibleLimit(TABLE_BATCH_SIZE);
                 }}
               />
+              <span id="public-table-search-hint" className="hint"><Label text="Host name or room code" /></span>
             </label>
             <p className="public-table-count" aria-live="polite">
-              Showing {visibleTables.length} of {matchingTables.length} matching tables
+              <LabeledValue text="Tables shown" value={visibleTables.length === matchingTables.length ? visibleTables.length : `${visibleTables.length} / ${matchingTables.length}`} />
             </p>
             {matchingTables.length === 0 ? (
-              <p className="public-tables-status">No public tables match your search.</p>
+              <p className="public-tables-status"><Label text="No public tables match your search." /></p>
             ) : (
               <ul className="public-table-list">
                 {visibleTables.map((table) => {
@@ -80,21 +82,19 @@ export function PublicTables({
                   return (
                     <li className="public-table" key={table.code}>
                       <div className="public-table-details">
-                        <strong>{hostName}</strong>
-                        <span>Room {table.code}</span>
+                        <strong>{table.hostName === null ? <Label text="Waiting for host" /> : <bdi dir="auto">{hostName}</bdi>}</strong>
+                        <span><LabeledValue text="Room" value={table.code} /></span>
                       </div>
                       <div className="public-table-status">
-                        <span>{table.occupiedSeats} of 4 seats</span>
-                        {table.reconnectingSeats > 0 && <span>{table.reconnectingSeats} reconnecting</span>}
+                        <span><LabeledValue text="Seats taken" value={`${table.occupiedSeats} / 4`} /></span>
+                        {table.reconnectingSeats > 0 && <span className="reconnecting-count"><LabeledValue text="Reconnecting" value={table.reconnectingSeats} /></span>}
                       </div>
                       <button
                         type="button"
                         disabled={disabled}
                         onClick={() => onJoin(table.code)}
-                        aria-label={`Join public table ${table.code} hosted by ${hostName}`}
-                      >
-                        Join
-                      </button>
+                        aria-labelledby={`${labelId}-${table.code}`}
+                      ><AccessibleLabel id={`${labelId}-${table.code}`} en={`Join public table ${table.code} hosted by ${isolate(hostName)}`} fa={`ورود به میز عمومی ${isolate(table.code)}، ${table.hostName === null ? 'در انتظار میزبان' : `میزبان: ${isolate(hostName)}`}`} /><Label text="Join" /></button>
                     </li>
                   );
                 })}
@@ -106,9 +106,7 @@ export function PublicTables({
                 className="secondary public-tables-more"
                 disabled={disabled}
                 onClick={() => setVisibleLimit((current) => current + TABLE_BATCH_SIZE)}
-              >
-                Show more
-              </button>
+              ><Label text="Show more" /></button>
             )}
           </>
         )}

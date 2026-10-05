@@ -1,6 +1,6 @@
 import type { Seat, Team } from '../shared/types';
 
-export const TEAM_NAMES: Record<Team, string> = {
+export const TEAM_NAMES: Record<Team, 'Blue' | 'Orange'> = {
   0: 'Blue',
   1: 'Orange',
 };

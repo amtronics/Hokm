@@ -6,13 +6,13 @@ async function table(browser:Browser,testInfo:TestInfo) {
   const context=await browser.newContext({...testInfo.project.use,baseURL:'http://localhost:5173'});
   contexts.push(context);const page=await context.newPage();pages.push(page);
   page.on('pageerror',error=>errors.push(error.message));
-  await page.goto('/');await page.getByRole('textbox',{name:'Your name',exact:true}).fill('Player '+(i+1));
-  if(i===0)await page.getByRole('button',{name:'Create room',exact:true}).click();
+  await page.goto('/');await page.getByRole('textbox',{name: /^Your name(?: |$)/}).fill('Player '+(i+1));
+  if(i===0)await page.getByRole('button',{name: /^Create room(?: |$)/}).click();
   else {
    const heading=await pages[0].getByRole('heading',{name:/^Room /}).innerText();
-   const code=heading.replace('Room ','');
-   await page.getByRole('textbox',{name:'Room code',exact:true}).fill(code);
-   await page.getByRole('button',{name:'Join room',exact:true}).click();
+   const code=heading.match(/\b([A-Z2-9]{6})\b/)![1];
+   await page.getByRole('textbox',{name: /^Room code(?: |$)/}).fill(code);
+   await page.getByRole('button',{name: /^Join room(?: |$)/}).click();
   }
   await expect(page.getByRole('heading', { name: /Choose a seat.*انتخاب صندلی/ })).toBeVisible();
   await expect(page.locator('.felt-table.lobby-table')).toBeVisible();
@@ -30,14 +30,14 @@ async function table(browser:Browser,testInfo:TestInfo) {
 }
 async function readyAndStart(pages:Page[]){
  for(const page of pages){ await page.bringToFront();
-  await page.getByRole('button',{name:'Ready',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Not ready',exact:true})).toBeEnabled();
+  await page.getByRole('button',{name: /^Ready(?: |$)/}).click();
+  await expect(page.getByRole('button',{name: /^Not ready(?: |$)/})).toBeEnabled();
  }
- await pages[0].getByRole('button',{name:'Start game',exact:true}).click();
+ await pages[0].getByRole('button',{name: /^Start game(?: |$)/}).click();
  for(const page of pages)await expect(page.getByRole('heading',{name: /^Hokm table/})).toBeVisible();
 }
 async function trumpOwner(pages:Page[]){
- for(let i=0;i<4;i++){await pages[i].bringToFront();const button=pages[i].locator('button[aria-label="Choose hearts as trump"]:enabled');if(await button.count())return i;}
+ for(let i=0;i<4;i++){await pages[i].bringToFront();const button=pages[i].locator('button.trump-choice.suit--hearts:enabled');if(await button.count())return i;}
  return -1;
 }
 async function turnOwner(pages:Page[]){
@@ -51,7 +51,7 @@ async function playOne(pages:Page[], key?: 'Enter' | 'Space'){
  const id=await button.getAttribute('data-card-id');
  if(key) {
   // With trump chosen, Tab from Leave reaches the first legal card; disabled cards are skipped.
-  await pages[owner].getByRole('button',{name:'Leave room',exact:true}).focus();
+  await pages[owner].getByRole('button',{name: /^Leave room(?: |$)/}).focus();
   await pages[owner].keyboard.press('Tab');
   await expect(button).toBeFocused();
   expect(await button.evaluate(el=>getComputedStyle(el).outlineStyle)).toBe('solid');
@@ -63,12 +63,12 @@ test('four players can swap partners, deal private hands, reload and play a tric
  const {contexts,pages,errors}=await table(browser,testInfo);
  try{
   // Four occupied seats must still allow partner changes.
-  await pages[0].getByRole('button',{name:'Swap seats with Player 2',exact:true}).click();
-  await expect(pages[0].getByRole('button',{name:/Seat 2, Player 1, your seat/})).toBeVisible();
+  await pages[0].getByRole('button',{name: /^Swap seats with \u2068Player 2\u2069(?: |$)/}).click();
+  await expect(pages[0].getByRole('button',{name:/Seat 2, \u2068Player 1\u2069, your seat/})).toBeVisible();
   await readyAndStart(pages);
   let owner=-1;await expect.poll(async()=>{owner=await trumpOwner(pages);return owner;}).toBeGreaterThanOrEqual(0);
   for(let i=0;i<4;i++){await pages[i].bringToFront();await expect(pages[i].locator('button[data-card-id]')).toHaveCount(i===owner?5:0);}
-  await pages[owner].bringToFront();await pages[owner].getByRole('button',{name:'Choose hearts as trump',exact:true}).click();
+  await pages[owner].bringToFront();await pages[owner].getByRole('button',{name: /^Choose hearts as trump(?: |$)/}).click();
   const hands:string[][]=[];
   for(const page of pages){ await page.bringToFront();
    await expect(page.locator('button[data-card-id]')).toHaveCount(13);
@@ -97,7 +97,7 @@ test('four players can swap partners, deal private hands, reload and play a tric
   }
   await expect(pages[0].getByText('Resolving trick…',{exact:true})).toBeVisible();
   await expect(pages[0].locator('.current-trick .card')).toHaveCount(4);
-  await expect(pages[0].getByText(/^Won by Player /)).toBeVisible();
+  await expect(pages[0].getByText(/^Won by \u2068Player /)).toBeVisible();
   expect(errors).toEqual([]);
  } finally {await Promise.all(contexts.map(c=>c.close()));}
 });
@@ -113,7 +113,7 @@ test('four human browser sessions finish an entire match and return to the lobby
    const next=host.getByRole('button',{name:/^Next hand/});
    if(await next.isVisible()){await next.click();await expect(next).toHaveCount(0);continue;}
    const owner=await trumpOwner(pages);
-   if(owner>=0){await pages[owner].bringToFront();await pages[owner].getByRole('button',{name:'Choose hearts as trump',exact:true}).click();continue;}
+   if(owner>=0){await pages[owner].bringToFront();await pages[owner].getByRole('button',{name: /^Choose hearts as trump(?: |$)/}).click();continue;}
    await playOne(pages);
   }
   expect(steps).toBeLessThan(800);
@@ -121,7 +121,7 @@ test('four human browser sessions finish an entire match and return to the lobby
   await host.getByRole('button',{name:/^Play again/}).click();
   for(const page of pages){ await page.bringToFront();
    await expect(page.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
-   await expect(page.getByRole('button',{name:'Ready',exact:true})).toBeEnabled();
+   await expect(page.getByRole('button',{name: /^Ready(?: |$)/})).toBeEnabled();
   }
   expect(errors).toEqual([]);
  }finally{await Promise.all(contexts.map(c=>c.close()));}

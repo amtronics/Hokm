@@ -5,25 +5,26 @@ import { createHokmServer } from '../server/index';
 let app: ReturnType<typeof createHokmServer>;
 let url: string;
 test.beforeAll(async () => {
- app = createHokmServer({ botDelayMs: 40 });
+ // This suite verifies takeover/rematch, not production animation durations.
+ app = createHokmServer({ botDelayMs: 40, cardPauseMs: 40, trickPauseMs: 80 });
  await new Promise<void>(resolve => app.server.listen(0, '127.0.0.1', resolve));
  url = 'http://127.0.0.1:' + (app.server.address() as AddressInfo).port;
 });
 test.afterAll(async () => { await app?.close(); });
 async function enter(host: Page, guest: Page, hostName = 'Departing friend') {
- await host.goto(url); await host.getByRole('textbox', { name: 'Your name', exact: true }).fill(hostName);
- await host.getByRole('button', { name: 'Create room', exact: true }).click();
- const code = (await host.getByRole('heading', { name: /^Room / }).innerText()).replace('Room ', '');
- await guest.goto(url); await guest.getByRole('textbox', { name: 'Your name', exact: true }).fill('Remaining friend');
- await guest.getByRole('textbox', { name: 'Room code', exact: true }).fill(code);
- await guest.getByRole('button', { name: 'Join room', exact: true }).click();
- await guest.getByRole('button', { name: 'Ready', exact: true }).click();
- await host.getByRole('button', { name: 'Ready', exact: true }).click();
- await host.getByRole('button', { name: 'Start with bots', exact: true }).click();
+ await host.goto(url); await host.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill(hostName);
+ await host.getByRole('button', { name: /^Create room(?: |$)/ }).click();
+ const code = (await host.getByRole('heading', { name: /^Room / }).innerText()).match(/\b([A-Z2-9]{6})\b/)![1];
+ await guest.goto(url); await guest.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill('Remaining friend');
+ await guest.getByRole('textbox', { name: /^Room code(?: |$)/ }).fill(code);
+ await guest.getByRole('button', { name: /^Join room(?: |$)/ }).click();
+ await guest.getByRole('button', { name: /^Ready(?: |$)/ }).click();
+ await host.getByRole('button', { name: /^Ready(?: |$)/ }).click();
+ await host.getByRole('button', { name: /^Start with bots(?: |$)/ }).click();
  await expect(guest.getByRole('heading', { name: /^Hokm table/ })).toBeVisible();
 }
 async function step(page: Page) {
- const trump = page.locator('button[aria-label="Choose hearts as trump"]:enabled');
+ const trump = page.locator('button.trump-choice.suit--hearts:enabled');
  if (await trump.count()) { await trump.click(); return; }
  const next = page.getByRole('button', { name: /^Next hand/ });
  if (await next.isVisible() && await next.isEnabled()) { await next.click(); return; }
@@ -36,8 +37,8 @@ test('a second tab in one browser profile restores the same seat instead of join
  try {
   const first = await context.newPage();
   await first.goto(url);
-  await first.getByRole('textbox', { name: 'Your name', exact: true }).fill('One browser');
-  await first.getByRole('button', { name: 'Create room', exact: true }).click();
+  await first.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill('One browser');
+  await first.getByRole('button', { name: /^Create room(?: |$)/ }).click();
   await expect(first.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
   expect(await context.cookies(url)).toContainEqual(expect.objectContaining({
    name: 'hokm-browser', httpOnly: true, sameSite: 'Strict', path: '/',
@@ -48,8 +49,8 @@ test('a second tab in one browser profile restores the same seat instead of join
 
   await expect(second.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
   await expect(second.locator('.lobby-seat').filter({ hasText: 'One browser (you)' })).toHaveCount(1);
-  await expect(second.locator('.lobby-seat').filter({ hasText: 'Empty' })).toHaveCount(3);
-  await expect(first.getByRole('heading', { name: 'Seat opened elsewhere', exact: true })).toBeVisible();
+  await expect(second.locator('.lobby-seat--empty')).toHaveCount(3);
+  await expect(first.getByRole('heading', { name: /^Seat opened elsewhere(?: |$)/ })).toBeVisible();
  } finally { await context.close(); }
 });
 
@@ -62,9 +63,9 @@ test('host leaves, a bot takes over, and the remaining human finishes and rematc
   host.once('dialog', async dialog => {
    expect(dialog.message()).toContain('A bot will take over your seat'); await dialog.accept();
   });
-  await host.getByRole('button', { name: 'Leave room', exact: true }).click();
-  await expect(host.getByRole('button', { name: 'Create room', exact: true })).toBeVisible();
-  await expect(guest.getByText('Replaced Departing friend', { exact: true })).toBeVisible();
+  await host.getByRole('button', { name: /^Leave room(?: |$)/ }).click();
+  await expect(host.getByRole('button', { name: /^Create room(?: |$)/ })).toBeVisible();
+  await expect(guest.getByText('Replaced \u2068Departing friend\u2069', { exact: true })).toBeVisible();
   await expect(guest.locator('.player strong').filter({ hasText: '(bot)' })).toHaveCount(3);
   await expect(async () => {
    await step(guest);
@@ -72,10 +73,10 @@ test('host leaves, a bot takes over, and the remaining human finishes and rematc
   }).toPass({ timeout: 300000, intervals: [100] });
   await guest.getByRole('button', { name: /^Play again/ }).click();
   await expect(guest.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
-  await expect(guest.locator('.lobby-seat').filter({ hasText: 'Empty' })).toHaveCount(3);
-  await expect(guest.getByRole('button', { name: 'Start with bots', exact: true })).toBeDisabled();
-  await guest.getByRole('button', { name: 'Ready', exact: true }).click();
-  await guest.getByRole('button', { name: 'Start with bots', exact: true }).click();
+  await expect(guest.locator('.lobby-seat--empty')).toHaveCount(3);
+  await expect(guest.getByRole('button', { name: /^Start with bots(?: |$)/ })).toBeDisabled();
+  await guest.getByRole('button', { name: /^Ready(?: |$)/ }).click();
+  await guest.getByRole('button', { name: /^Start with bots(?: |$)/ }).click();
   await expect(guest.getByRole('heading', { name: /^Hokm table/ })).toBeVisible();
  } finally { await hostContext.close(); await guestContext.close(); }
 });
@@ -94,7 +95,7 @@ test('a real two-minute disconnect expires into takeover and the old tab cannot 
   await expect(guest.getByText('Game paused while a player reconnects.', { exact: true })).toBeVisible();
   const hand = await guest.locator('button[data-card-id]').evaluateAll(cards => cards.map(card => card.getAttribute('data-card-id')));
   await expect(guest.locator('button[data-card-id]:enabled')).toHaveCount(0);
-  await expect(guest.getByText('Replaced Departing friend', { exact: true })).toBeVisible({ timeout: 130000 });
+  await expect(guest.getByText('Replaced \u2068Departing friend\u2069', { exact: true })).toBeVisible({ timeout: 130000 });
   await expect(guest.getByText('Game paused while a player reconnects.', { exact: true })).toHaveCount(0);
   if (hand.length === 13) expect(await guest.locator('button[data-card-id]').evaluateAll(cards => cards.map(card => card.getAttribute('data-card-id')))).toEqual(hand);
   expect(await guest.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -102,7 +103,7 @@ test('a real two-minute disconnect expires into takeover and the old tab cannot 
   const back = await hostContext.newPage();
   await back.addInitScript(value => sessionStorage.setItem('hokm.credentials', value!), credentials);
   await back.goto(url);
-  await expect(back.getByRole('button', { name: 'Create room', exact: true })).toBeVisible();
+  await expect(back.getByRole('button', { name: /^Create room(?: |$)/ })).toBeVisible();
   await expect(back.getByText(/Session expired/)).toBeVisible();
   await expect(async () => { await step(guest); await expect(guest.getByText(/^Won by /)).toBeVisible({ timeout: 100 }); }).toPass({ timeout: 15000, intervals: [100] });
  } finally { await hostContext.close(); await guestContext.close(); }
@@ -116,8 +117,8 @@ test('replacement label fits its mobile seat with a maximum-length unbroken name
   await guest.setViewportSize({ width: 360, height: 800 });
   await enter(host, guest, 'W'.repeat(24));
   host.once('dialog', dialog => dialog.accept());
-  await host.getByRole('button', { name: 'Leave room', exact: true }).click();
-  const label = guest.getByText('Replaced ' + 'W'.repeat(24), { exact: true });
+  await host.getByRole('button', { name: /^Leave room(?: |$)/ }).click();
+  const label = guest.getByText('Replaced \u2068' + 'W'.repeat(24) + '\u2069', { exact: true });
   await expect(label).toBeVisible();
   const geometry = await label.evaluate(el => {
    const tag = el.getBoundingClientRect(); const seat = el.closest('.player')!.getBoundingClientRect();

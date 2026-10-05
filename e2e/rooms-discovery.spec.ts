@@ -38,14 +38,14 @@ function independentContext(browser: Browser, testInfo: TestInfo): Promise<Brows
 
 async function createPublicTable(page: Page, name: string): Promise<string> {
   await page.goto('/');
-  await page.getByRole('textbox', { name: 'Your name', exact: true }).fill(name);
-  await page.getByRole('button', { name: 'Create room', exact: true }).click();
-  return (await page.getByRole('heading', { name: /^Room / }).innerText()).replace('Room ', '');
+  await page.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill(name);
+  await page.getByRole('button', { name: /^Create room(?: |$)/ }).click();
+  return (await page.getByRole('heading', { name: /^Room / }).innerText()).match(/\b([A-Z2-9]{6})\b/)![1];
 }
 
 async function joinPublicTable(page: Page, name: string, code: string): Promise<void> {
   await page.goto('/');
-  await page.getByRole('textbox', { name: 'Your name', exact: true }).fill(name);
+  await page.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill(name);
   const row = publicTableRow(page, code);
   await expect(row).toBeVisible();
   await row.getByRole('button', { name: new RegExp(`Join public table ${code}`) }).click();
@@ -53,35 +53,37 @@ async function joinPublicTable(page: Page, name: string, code: string): Promise<
 }
 
 function publicTableRow(page: Page, code: string) {
-  return page.locator('.public-table').filter({ has: page.getByText(`Room ${code}`, { exact: true }) });
+  return page.locator('.public-table').filter({ has: page.getByText(code, { exact: true }) });
 }
 
 test('public-table search batches results and keeps live server ordering', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'This high-volume discovery flow runs once in desktop Chromium.');
   test.setTimeout(120000);
-  const hosts = await Promise.all(Array.from({ length: 41 }, (_, index) => createSocketTable(`Batch Host ${index + 1}`)));
+  const batchPrefix = `Batch ${randomUUID().slice(0, 8)}`;
+  const hosts = await Promise.all(Array.from({ length: 41 }, (_, index) => createSocketTable(`${batchPrefix} Host ${index + 1}`)));
   let guest: Socket | null = null;
   try {
     await page.goto('/');
     const rows = page.locator('.public-table');
-    const search = page.getByRole('searchbox', { name: 'Search tables', exact: true });
+    const search = page.getByRole('searchbox', { name: /^Search tables(?: |$)/ });
+    await search.fill(batchPrefix);
     await expect(rows).toHaveCount(20);
-    await expect(page.getByText('Showing 20 of 41 matching tables', { exact: true })).toBeVisible();
+    await expect(page.locator('.public-table-count .labeled-value-content')).toHaveText('20 / 41');
 
-    await page.getByRole('button', { name: 'Show more', exact: true }).click();
+    await page.getByRole('button', { name: /^Show more(?: |$)/ }).click();
     await expect(rows).toHaveCount(40);
-    await expect(page.getByText('Showing 40 of 41 matching tables', { exact: true })).toBeVisible();
+    await expect(page.locator('.public-table-count .labeled-value-content')).toHaveText('40 / 41');
 
-    await search.fill('batch host');
+    await search.fill(batchPrefix.toLowerCase());
     await expect(rows).toHaveCount(20);
-    const visibleCodes = await rows.locator('.public-table-details span').allTextContents();
-    const hiddenTable = hosts.find(({ code }) => !visibleCodes.includes(`Room ${code}`));
+    const visibleCodes = await rows.locator('.public-table-details .labeled-value-content').allTextContents();
+    const hiddenTable = hosts.find(({ code }) => !visibleCodes.includes(code));
     expect(hiddenTable).toBeDefined();
 
     guest = await connectedSocket();
     const joinReply = await socketReply(guest, 'join', { name: 'Ordering Guest', code: hiddenTable!.code });
     expect(joinReply.ok).toBe(true);
-    await expect(rows.first().getByText(`Room ${hiddenTable!.code}`, { exact: true })).toBeVisible();
+    await expect(rows.first().getByText(hiddenTable!.code, { exact: true })).toBeVisible();
     await expect(rows).toHaveCount(20);
   } finally {
     guest?.disconnect();
@@ -132,44 +134,42 @@ test('visitors discover a public table while private tables stay unlisted but ac
   const invitee = await inviteeContext.newPage();
   try {
     await publicHost.goto('/');
-    await publicHost.getByRole('textbox', { name: 'Your name', exact: true }).fill('Public Host');
-    await publicHost.getByRole('button', { name: 'Create room', exact: true }).click();
-    const publicCode = (await publicHost.getByRole('heading', { name: /^Room / }).innerText()).replace('Room ', '');
+    await publicHost.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill('Public Host');
+    await publicHost.getByRole('button', { name: /^Create room(?: |$)/ }).click();
+    const publicCode = (await publicHost.getByRole('heading', { name: /^Room / }).innerText()).match(/\b([A-Z2-9]{6})\b/)![1];
 
     await privateHost.goto('/');
-    await privateHost.getByRole('textbox', { name: 'Your name', exact: true }).fill('Private Host');
-    await privateHost.getByRole('radio', { name: 'Private', exact: true }).check();
-    await privateHost.getByRole('button', { name: 'Create room', exact: true }).click();
-    const privateCode = (await privateHost.getByRole('heading', { name: /^Room / }).innerText()).replace('Room ', '');
+    await privateHost.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill('Private Host');
+    await privateHost.getByRole('radio', { name: /^Private(?: |$)/ }).check();
+    await privateHost.getByRole('button', { name: /^Create room(?: |$)/ }).click();
+    const privateCode = (await privateHost.getByRole('heading', { name: /^Room / }).innerText()).match(/\b([A-Z2-9]{6})\b/)![1];
 
     await visitor.goto('/');
     await expect(publicTableRow(visitor, publicCode)).toBeVisible();
     await expect(publicTableRow(visitor, privateCode)).toHaveCount(0);
-    await visitor.getByRole('textbox', { name: 'Your name', exact: true }).fill('Visitor');
+    await visitor.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill('Visitor');
     await visitor.getByRole('button', { name: new RegExp(`Join public table ${publicCode}`) }).click();
     await expect(visitor.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
 
     await invitee.goto(`/?room=${privateCode.toLowerCase()}`);
-    await expect(invitee.getByText(`Join room ${privateCode}`, { exact: true })).toBeVisible();
-    await invitee.getByRole('textbox', { name: 'Your name', exact: true }).fill('Invitee');
-    await invitee.getByRole('button', { name: 'Join room', exact: true }).click();
+    await expect(invitee.getByRole('textbox', { name: /^Room code(?: |$)/ })).toHaveValue(privateCode);
+    await invitee.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill('Invitee');
+    await invitee.getByRole('button', { name: /^Join room(?: |$)/ }).click();
     await expect(invitee.getByText('Private room', { exact: true })).toBeVisible();
     expect(new URL(invitee.url()).search).toBe('');
-    await invitee.getByRole('button', { name: 'Leave room', exact: true }).click();
-    await expect(invitee.getByRole('heading', { name: 'Hokm', exact: true })).toBeVisible();
-    await expect(invitee.getByRole('textbox', { name: 'Room code', exact: true })).toHaveValue('');
-    await expect(invitee.locator('.invite-notice')).toHaveCount(0);
-    await expect(invitee.getByRole('button', { name: 'Join room', exact: true })).toBeDisabled();
+    await invitee.getByRole('button', { name: /^Leave room(?: |$)/ }).click();
+    await expect(invitee.getByRole('heading', { name: /^Hokm(?: |$)/ })).toBeVisible();
+    await expect(invitee.getByRole('textbox', { name: /^Room code(?: |$)/ })).toHaveValue('');
+    await expect(invitee.getByRole('button', { name: /^Join room(?: |$)/ })).toBeDisabled();
 
     // A failed invitation stays editable until membership is acquired.
-    await privateHost.getByRole('button', { name: 'Leave room', exact: true }).click();
-    await expect(privateHost.getByRole('heading', { name: 'Hokm', exact: true })).toBeVisible();
+    await privateHost.getByRole('button', { name: /^Leave room(?: |$)/ }).click();
+    await expect(privateHost.getByRole('heading', { name: /^Hokm(?: |$)/ })).toBeVisible();
     await invitee.goto(`/?room=${privateCode}`);
-    await invitee.getByRole('textbox', { name: 'Your name', exact: true }).fill('Invitee');
-    await invitee.getByRole('button', { name: 'Join room', exact: true }).click();
+    await invitee.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill('Invitee');
+    await invitee.getByRole('button', { name: /^Join room(?: |$)/ }).click();
     await expect(invitee.locator('.notice--error')).toContainText(/not found/i);
-    await expect(invitee.getByRole('textbox', { name: 'Room code', exact: true })).toHaveValue(privateCode);
-    await expect(invitee.locator('.invite-notice')).toHaveText(`Join room ${privateCode}`);
+    await expect(invitee.getByRole('textbox', { name: /^Room code(?: |$)/ })).toHaveValue(privateCode);
     expect(new URL(invitee.url()).searchParams.get('room')).toBe(privateCode);
   } finally {
     await Promise.all([publicHostContext.close(), privateHostContext.close(), visitorContext.close(), inviteeContext.close()]);
@@ -186,7 +186,7 @@ test('a public-table entry error is revealed at the bottom of the seat card', as
     const code = await createPublicTable(host, 'Duplicate Host');
     await guest.goto('/');
     await expect(publicTableRow(guest, code)).toBeVisible();
-    await guest.getByRole('textbox', { name: 'Your name', exact: true }).fill('duplicate host');
+    await guest.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill('duplicate host');
 
     await publicTableRow(guest, code).getByRole('button', { name: new RegExp(`Join public table ${code}`) }).click();
 
@@ -207,24 +207,26 @@ test('keyboard users select private visibility, create a room and join it by cod
     const host = await hostContext.newPage();
     const guest = await guestContext.newPage();
     await host.goto('/');
-    await host.getByRole('textbox', { name: 'Your name', exact: true }).focus();
+    await host.getByRole('textbox', { name: /^Your name(?: |$)/ }).focus();
     await host.keyboard.type('Keyboard Host');
-    await host.getByRole('radio', { name: 'Private', exact: true }).focus();
+    await host.getByRole('radio', { name: /^Private(?: |$)/ }).focus();
     await host.keyboard.press('Space');
-    await expect(host.getByRole('radio', { name: 'Private', exact: true })).toBeChecked();
-    await host.getByRole('button', { name: 'Create room', exact: true }).focus();
+    await expect(host.getByRole('radio', { name: /^Private(?: |$)/ })).toBeChecked();
+    await expect(host.getByRole('button', { name: /^Create room(?: |$)/ })).toBeEnabled();
+    await host.getByRole('button', { name: /^Create room(?: |$)/ }).focus();
     await host.keyboard.press('Enter');
-    const code = (await host.getByRole('heading', { name: /^Room / }).innerText()).replace('Room ', '');
+    const code = (await host.getByRole('heading', { name: /^Room / }).innerText()).match(/\b([A-Z2-9]{6})\b/)![1];
 
     await guest.goto('/');
-    await guest.getByRole('textbox', { name: 'Your name', exact: true }).focus();
+    await guest.getByRole('textbox', { name: /^Your name(?: |$)/ }).focus();
     await guest.keyboard.type('Keyboard Guest');
-    await guest.getByRole('textbox', { name: 'Room code', exact: true }).focus();
+    await guest.getByRole('textbox', { name: /^Room code(?: |$)/ }).focus();
     await guest.keyboard.type(code);
-    await guest.getByRole('button', { name: 'Join room', exact: true }).focus();
+    await expect(guest.getByRole('button', { name: /^Join room(?: |$)/ })).toBeEnabled();
+    await guest.getByRole('button', { name: /^Join room(?: |$)/ }).focus();
     await guest.keyboard.press('Enter');
     await expect(guest.getByText('Private room', { exact: true })).toBeVisible();
-    await expect(guest.getByRole('heading', { name: `Room ${code}`, exact: true })).toBeVisible();
+    await expect(guest.getByRole('heading', { name: new RegExp(`^Room .*${code}$`) })).toBeVisible();
   } finally {
     await Promise.all([hostContext.close(), guestContext.close()]);
   }
@@ -246,7 +248,7 @@ test('only one visitor claims the final public seat and full tables leave discov
     await expect(watcherRow).toBeVisible();
     await joinPublicTable(firstGuest, 'First guest', code);
     await joinPublicTable(secondGuest, 'Second guest', code);
-    await expect(watcherRow.getByText('3 of 4 seats', { exact: true })).toBeVisible();
+    await expect(watcherRow.getByText('3 / 4', { exact: true })).toBeVisible();
 
     const [firstJoinBoundary, secondJoinBoundary] = await Promise.all([
       pauseOutgoingJoin(firstContender),
@@ -259,8 +261,8 @@ test('only one visitor claims the final public seat and full tables leave discov
     ]);
     await Promise.all([firstJoinBoundary.waitUntilRouted(), secondJoinBoundary.waitUntilRouted()]);
     await Promise.all([
-      firstContender.getByRole('textbox', { name: 'Your name', exact: true }).fill('First contender'),
-      secondContender.getByRole('textbox', { name: 'Your name', exact: true }).fill('Second contender'),
+      firstContender.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill('First contender'),
+      secondContender.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill('Second contender'),
     ]);
     const finalSeatButtons = [firstContender, secondContender].map((page) =>
       publicTableRow(page, code).getByRole('button', { name: new RegExp(`Join public table ${code}`) }),
@@ -281,7 +283,7 @@ test('only one visitor claims the final public seat and full tables leave discov
     const winner = firstWon ? firstContender : secondContender;
     const loser = firstWon ? secondContender : firstContender;
     await expect(winner.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
-    await expect(loser.getByRole('heading', { name: 'Hokm', exact: true })).toBeVisible();
+    await expect(loser.getByRole('heading', { name: /^Hokm(?: |$)/ })).toBeVisible();
     await expect(loser.locator('.notice--error')).toContainText(/full/i);
     await expect(watcherRow).toHaveCount(0);
   } finally {
@@ -304,16 +306,16 @@ test('discovery reports a reconnecting public guest until that guest restores th
     const watcherRow = publicTableRow(watcher, code);
     await expect(watcherRow).toBeVisible();
     await joinPublicTable(guest, 'Reconnect Guest', code);
-    await expect(watcherRow.getByText('2 of 4 seats', { exact: true })).toBeVisible();
-    const originalGuestSeat = await guest.getByRole('button', { name: /Reconnect Guest, your seat/ }).getAttribute('aria-label');
+    await expect(watcherRow.getByText('2 / 4', { exact: true })).toBeVisible();
+    const originalGuestSeat = await guest.getByRole('button', { name: /Reconnect Guest\u2069, your seat/ }).locator('.sr-only[id] bdi[lang="en"]').textContent();
     expect(originalGuestSeat).not.toBeNull();
 
     const credentials = await guest.evaluate(() => sessionStorage.getItem('hokm.credentials'));
     expect(credentials).not.toBeNull();
     await guest.close();
     await expect(watcherRow).toBeVisible();
-    await expect(watcherRow.getByText('2 of 4 seats', { exact: true })).toBeVisible();
-    await expect(watcherRow.getByText('1 reconnecting', { exact: true })).toBeVisible();
+    await expect(watcherRow.getByText('2 / 4', { exact: true })).toBeVisible();
+    await expect(watcherRow.locator('.reconnecting-count .labeled-value-content')).toHaveText('1');
 
     const restoredGuest = await guestContext.newPage();
     // sessionStorage belongs to a top-level page, so restore this same guest session before App mounts.
@@ -322,11 +324,11 @@ test('discovery reports a reconnecting public guest until that guest restores th
     }, credentials!);
     await restoredGuest.goto('/');
     await expect(restoredGuest.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
-    await expect(restoredGuest.getByRole('heading', { name: `Room ${code}`, exact: true })).toBeVisible();
+    await expect(restoredGuest.getByRole('heading', { name: new RegExp(`^Room .*${code}$`) })).toBeVisible();
     await expect(restoredGuest.getByRole('button', { name: originalGuestSeat! })).toBeDisabled();
     await expect(watcherRow).toBeVisible();
-    await expect(watcherRow.getByText('2 of 4 seats', { exact: true })).toBeVisible();
-    await expect(watcherRow.getByText('1 reconnecting', { exact: true })).toHaveCount(0);
+    await expect(watcherRow.getByText('2 / 4', { exact: true })).toBeVisible();
+    await expect(watcherRow.locator('.reconnecting-count')).toHaveCount(0);
   } finally {
     await Promise.all([hostContext.close(), guestContext.close(), watcherContext.close()]);
   }
@@ -348,7 +350,7 @@ test('public-table controls fit the 360px mobile layout', async ({ browser, page
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await expectUsableTargets(entryControls);
     await expectUsableTargets(row.getByRole('button', { name: new RegExp(`Join public table ${code}`) }));
-    await page.getByRole('textbox', { name: 'Your name', exact: true }).fill('Mobile visitor');
+    await page.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill('Mobile visitor');
     await row.getByRole('button', { name: new RegExp(`Join public table ${code}`) }).click();
     await expect(page.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
   } finally {

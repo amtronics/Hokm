@@ -1,8 +1,10 @@
 import type { Action } from '../shared/protocol';
 import type { RoomView, Seat } from '../shared/types';
 import { tablePosition } from './table-layout';
-import { Label } from './Label';
+import { useId } from 'react';
+import { Label, Message, AccessibleLabel, LabeledValue, isolate } from './Label';
 import { TEAM_CLASSES, TEAM_NAMES, teamForSeat } from './teams';
+import { messages } from './messages';
 
 export interface LobbyProps {
   state: RoomView;
@@ -14,6 +16,7 @@ export interface LobbyProps {
 }
 
 export function Lobby({ state, pending, onCommand, onLeave, onCopyCode, onCopyInviteLink }: LobbyProps) {
+  const labelId = useId();
   const self = state.players.find((player) => player.id === state.selfId);
   const isHost = state.hostId === state.selfId;
   const humansReady = state.players.length > 0
@@ -25,27 +28,27 @@ export function Lobby({ state, pending, onCommand, onLeave, onCopyCode, onCopyIn
     <main className="shell shell--lobby">
       <header className="room-header">
         <div>
-          <p className="eyebrow">{state.visibility === 'public' ? 'Public table' : 'Private room'}</p>
-          <h1>Room {state.code}</h1>
+          <p className="eyebrow"><Label text={state.visibility === 'public' ? 'Public table' : 'Private room'} /></p>
+          <h1><LabeledValue text="Room" value={state.code} /></h1>
         </div>
         <div className="room-share-actions">
-          <button type="button" className="secondary" onClick={onCopyCode}>Copy code</button>
-          <button type="button" className="secondary" onClick={onCopyInviteLink}>Copy invite link</button>
+          <button type="button" className="secondary" onClick={onCopyCode}><Label text="Copy code" /></button>
+          <button type="button" className="secondary" onClick={onCopyInviteLink}><Label text="Copy invite link" /></button>
         </div>
       </header>
 
-      {state.endedReason && <p className="notice notice--error" role="alert">{state.endedReason}</p>}
+      {state.endedReason && <p className="notice notice--error" role="alert"><Message text={state.endedReason} /></p>}
 
       <section aria-labelledby="seats-title">
         <div className="lobby-intro">
         <h2 id="seats-title"><Label text="Choose a seat" /></h2>
         <p className="hint lobby-instruction">
-          <span>Select an occupied seat to swap with that player.</span>
-          <bdi className="persian" lang="fa" dir="rtl">برای جابه‌جایی با آن بازیکن، یک صندلی اشغال‌شده را انتخاب کنید.</bdi>
+          <Label text="Select an occupied seat to swap with that player." />
         </p>
         </div>
-        <div className="felt-table lobby-table" aria-label="Players and seat selection">
-          <div className="current-trick lobby-center" aria-hidden="true"><strong><Label text="HOKM" /></strong><span>Four seats. Two teams.</span></div>
+        <div className="felt-table lobby-table" aria-labelledby={`${labelId}-seats`}>
+          <AccessibleLabel id={`${labelId}-seats`} en="Players and seat selection" fa="بازیکنان و انتخاب صندلی" />
+          <div className="current-trick lobby-center" aria-hidden="true"><strong><Label text="HOKM" /></strong><span><Label text="Four seats. Two teams." /></span></div>
           {([0, 1, 2, 3] as Seat[]).map((seat) => {
             const player = state.players.find((candidate) => candidate.seat === seat);
             const isSelf = player?.id === state.selfId;
@@ -58,14 +61,14 @@ export function Lobby({ state, pending, onCommand, onLeave, onCopyCode, onCopyIn
                 key={seat}
                 disabled={pending || isSelf}
                 onClick={() => onCommand({ type: 'seat', seat })}
-                aria-label={isSelf ? `Seat ${seat + 1}, ${player.name}, your seat` : player ? `Swap seats with ${player.name}` : `Move to empty seat ${seat + 1}`}
+                aria-labelledby={`${labelId}-seat-${seat}`}
               >
-                <span className="sr-only">{TEAM_NAMES[team]} team, seat {seat + 1}</span>
+                <AccessibleLabel id={`${labelId}-seat-${seat}`} en={isSelf ? `Seat ${seat + 1}, ${isolate(player.name)}, your seat` : player ? `Swap seats with ${isolate(player.name)}` : `Move to empty seat ${seat + 1}`} fa={isSelf ? `صندلی ${seat + 1}، ${isolate(player.name)}، صندلی شما` : player ? `جابه‌جایی صندلی با ${isolate(player.name)}` : `رفتن به صندلی خالی ${seat + 1}`} />
+                <span className="sr-only"><Label text={`${TEAM_NAMES[team]} team, seat ${seat + 1}`} fa={`تیم ${messages[TEAM_NAMES[team]]}، صندلی ${seat + 1}`} /></span>
                 <span className="player-avatar" aria-hidden="true">{player ? player.name.slice(0, 1).toUpperCase() : seat + 1}</span>
-                <strong>{player ? `${player.name}${isSelf ? ' (you)' : ''}` : `Empty seat ${seat + 1}`}</strong>
+                {player && <strong><bdi dir="auto">{player.name}</bdi>{isSelf && <> <Label text="(you)" fa="(شما)" /></>}</strong>}
                 {isPartner && <span className="player-team"><Label text="Partner" /></span>}
-                <span className="player-count">Seat {seat + 1}</span>
-                <span className="player-tag">{player ? (player.connected ? (player.ready ? 'Ready' : 'Not ready') : 'Disconnected') : 'Choose seat'}</span>
+                <span className="player-tag"><Label text={player ? (player.connected ? (player.ready ? 'Ready' : 'Not ready') : 'Disconnected') : 'Choose seat'} /></span>
               </button>
             );
           })}
@@ -78,19 +81,17 @@ export function Lobby({ state, pending, onCommand, onLeave, onCopyCode, onCopyIn
           onClick={() => onCommand({ type: 'ready', ready: !self?.ready })}
           disabled={pending || !self || !self.connected}
         >
-          {self?.ready ? 'Not ready' : 'Ready'}
+          <Label text={self?.ready ? 'Not ready' : 'Ready'} />
         </button>
         {isHost && (
-          <button type="button" onClick={() => onCommand({ type: 'start' })} disabled={pending || !canStart}>
-            Start game
-          </button>
+          <button type="button" onClick={() => onCommand({ type: 'start' })} disabled={pending || !canStart}><Label text="Start game" /></button>
         )}
         {isHost && state.players.length < 4 && (
-          <button type="button" onClick={() => onCommand({ type: 'start', withBots: true })} disabled={pending || !humansReady}>Start with bots</button>
+          <button type="button" onClick={() => onCommand({ type: 'start', withBots: true })} disabled={pending || !humansReady}><Label text="Start with bots" /></button>
         )}
-        <button type="button" className="secondary" onClick={onLeave} disabled={pending}>Leave room</button>
+        <button type="button" className="secondary" onClick={onLeave} disabled={pending}><Label text="Leave room" /></button>
       </div>
-      {isHost && !canStart && <p className="hint">All humans must be connected and ready. Start with bots fills empty seats; Start game needs four humans.</p>}
+      {isHost && !canStart && <p className="hint"><Label text="All humans must be connected and ready. Start with bots fills empty seats; Start game needs four humans." /></p>}
     </main>
   );
 }

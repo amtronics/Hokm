@@ -31,15 +31,15 @@ async function delayedAcknowledgement(page: Page) {
 async function openHome(page: Page, delay: Awaited<ReturnType<typeof delayedAcknowledgement>>) {
   await page.goto('/');
   await delay.waitUntilRouted();
-  await expect(page.getByRole('button', { name: 'Create room', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Create room(?: |$)/ })).toBeVisible();
 }
 
 test('ack recovery preserves late create credentials and reloads the room', async ({ page }) => {
   const delay = await delayedAcknowledgement(page);
   await openHome(page, delay);
-  await page.getByRole('textbox', { name: 'Your name', exact: true }).fill('Delayed create');
+  await page.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill('Delayed create');
   delay.arm();
-  await page.getByRole('button', { name: 'Create room', exact: true }).click();
+  await page.getByRole('button', { name: /^Create room(?: |$)/ }).click();
   await delay.waitUntilDelayed();
 
   await expect(page.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
@@ -51,14 +51,14 @@ test('ack recovery preserves late create credentials and reloads the room', asyn
 test('ack recovery reconciles a leave that completed before its delayed acknowledgement', async ({ page }) => {
   const delay = await delayedAcknowledgement(page);
   await openHome(page, delay);
-  await page.getByRole('textbox', { name: 'Your name', exact: true }).fill('Delayed leave');
-  await page.getByRole('button', { name: 'Create room', exact: true }).click();
+  await page.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill('Delayed leave');
+  await page.getByRole('button', { name: /^Create room(?: |$)/ }).click();
   await expect(page.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
 
   delay.arm();
-  await page.getByRole('button', { name: 'Leave room', exact: true }).click();
+  await page.getByRole('button', { name: /^Leave room(?: |$)/ }).click();
   await delay.waitUntilDelayed();
 
-  await expect(page.getByText('Public tables appear in the browser. Private rooms stay available by code only.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Hokm حکم$/ })).toBeVisible();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('hokm.credentials'))).toBeNull();
 });

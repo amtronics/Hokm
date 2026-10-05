@@ -14,16 +14,16 @@ test.afterAll(async()=>{await app?.close();});
 
 async function start(page:Page) {
  await page.goto(appUrl);
- await page.getByRole('textbox',{name:'Your name',exact:true}).fill('Solo human');
- await page.getByRole('button',{name:'Create room',exact:true}).click();
- await expect(page.getByRole('button',{name:'Start with bots',exact:true})).toBeDisabled();
- await page.getByRole('button',{name:'Ready',exact:true}).click();
- await page.getByRole('button',{name:'Start with bots',exact:true}).click();
+ await page.getByRole('textbox',{name: /^Your name(?: |$)/}).fill('Solo human');
+ await page.getByRole('button',{name: /^Create room(?: |$)/}).click();
+ await expect(page.getByRole('button',{name: /^Start with bots(?: |$)/})).toBeDisabled();
+ await page.getByRole('button',{name: /^Ready(?: |$)/}).click();
+ await page.getByRole('button',{name: /^Start with bots(?: |$)/}).click();
  await expect(page.getByRole('heading',{name: /^Hokm table/})).toBeVisible();
  await expect(page.locator('.player strong').filter({hasText:'(bot)'})).toHaveCount(3);
 }
 async function humanStep(page:Page) {
- const trump=page.locator('button[aria-label="Choose hearts as trump"]:enabled');
+ const trump=page.locator('button.trump-choice.suit--hearts:enabled');
  if(await trump.count()) {await trump.click();return;}
  const next=page.getByRole('button',{name:/^Next hand/});
  if(await next.isVisible() && await next.isEnabled()) {await next.click();return;}
@@ -37,7 +37,7 @@ test('one human plays with three bots, reloads and completes a trick on a narrow
  await start(page);
  // Reach the human's first turn so reload can assert an unchanged private hand.
  await expect.poll(async()=>{
-  const trump=page.locator('button[aria-label="Choose hearts as trump"]:enabled');
+  const trump=page.locator('button.trump-choice.suit--hearts:enabled');
   if(await trump.count()) await trump.click();
   return page.locator('button[data-card-id]:enabled').count();
  }).toBeGreaterThan(0);
@@ -72,10 +72,10 @@ test('one human finishes a bot match and starts another from the lobby',async({p
  }).toPass({timeout:330000,intervals:[100]});
  await page.getByRole('button',{name:/^Play again/}).click();
  await expect(page.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
- await expect(page.getByRole('button',{name:'Ready',exact:true})).toBeEnabled();
- await expect(page.getByRole('button',{name:'Start with bots',exact:true})).toBeDisabled();
- await expect(page.locator('.lobby-seat').filter({hasText:'Empty'})).toHaveCount(3);
- await page.getByRole('button',{name:'Ready',exact:true}).click();
- await page.getByRole('button',{name:'Start with bots',exact:true}).click();
+ await expect(page.getByRole('button',{name: /^Ready(?: |$)/})).toBeEnabled();
+ await expect(page.getByRole('button',{name: /^Start with bots(?: |$)/})).toBeDisabled();
+ await expect(page.locator('.lobby-seat--empty')).toHaveCount(3);
+ await page.getByRole('button',{name: /^Ready(?: |$)/}).click();
+ await page.getByRole('button',{name: /^Start with bots(?: |$)/}).click();
  await expect(page.getByRole('heading',{name: /^Hokm table/})).toBeVisible();
 });

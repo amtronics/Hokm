@@ -23,7 +23,7 @@ export function Hand({ cards, legalCardIds, canPlay, pending, onPlay }: HandProp
       <div className="hand-heading">
         <h2 id="your-hand-title"><Label text="Your hand" /></h2>
         <span className="hand-count">{cards.length}</span>
-        <p className="hint">{canPlay && !pending ? 'Choose a highlighted card to play.' : cards.length ? 'Your cards are private.' : 'Waiting for the deal.'}</p>
+        <p className="hint"><Label text={canPlay && !pending ? 'Choose a highlighted card to play.' : cards.length ? 'Your cards are private.' : 'Waiting for the deal.'} /></p>
       </div>
       <div className="card-grid">
         {sortedCards.map((card) => (
