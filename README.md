@@ -85,7 +85,7 @@ The GitHub `production` environment requires these settings:
 
 Restrict the environment's deployment branches to `main`; this repository is configured that way. Add required reviewers if production changes need a second person's approval.
 
-The VPS stores `compose.yaml`, `Caddyfile` and `deploy.sh` in `/opt/hokm`. Each release uploads a `.next` bundle, validates it, and preserves the prior bundle until both internal and public health checks pass. The Hokm container binds port 3001 only on loopback. A Caddy container in the same stack publishes ports 80 and 443, routes `hokm.amintronics.uk` internally to Hokm, and manages its TLS certificate. Do not run more than one Hokm container: active rooms are process-local. Every deployment or rollback restarts the process and therefore ends active rooms.
+The VPS stores `compose.yaml` and `deploy.sh` in `/opt/hokm`. Each release uploads a `.next` bundle, validates it, and preserves the prior bundle until both internal and public health checks pass. The Hokm container binds port 3001 only on loopback. The standalone Caddy project in `/opt/caddy` publishes ports 80 and 443, manages TLS, and routes `hokm.amintronics.uk` to `hokm:3001` over the external Docker network `proxy`. Provision that network and proxy before deploying the game. Do not run more than one Hokm container: active rooms are process-local. Every deployment or rollback restarts the process and therefore ends active rooms.
 
 To deploy a previously published image manually on the VPS:
 

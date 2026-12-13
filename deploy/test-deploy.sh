@@ -16,7 +16,6 @@ make_fakes() {
   printf '%s\n' 'old-caddy' > "$case_dir/app/Caddyfile"
   printf '%s\n' 'old-deploy' > "$case_dir/app/deploy.sh"
   printf '%s\n' 'new-compose' > "$case_dir/app/compose.yaml.next"
-  printf '%s\n' 'new-caddy' > "$case_dir/app/Caddyfile.next"
   printf '%s\n' 'new-deploy' > "$case_dir/app/deploy.sh.next"
 
   cat > "$case_dir/bin/docker" <<'EOF'
@@ -103,7 +102,7 @@ grep -F 'old-image|compose up -d --remove-orphans --force-recreate' \
 grep -Fx 'old-compose' "$test_root/public_failure/app/compose.yaml" >/dev/null || \
   fail 'public health failure did not restore the previous Compose file'
 grep -Fx 'old-caddy' "$test_root/public_failure/app/Caddyfile" >/dev/null || \
-  fail 'public health failure did not restore the previous Caddyfile'
+  fail 'public health failure modified the independently managed proxy configuration'
 grep -Fx 'old-deploy' "$test_root/public_failure/app/deploy.sh" >/dev/null || \
   fail 'public health failure did not restore the previous deploy script'
 grep -F 'Rollback did not restore the public health endpoint.' \
@@ -135,7 +134,7 @@ grep -F 'new-image|compose down --remove-orphans' \
 grep -Fx 'old-compose' "$test_root/first_deployment_failure/app/compose.yaml" >/dev/null || \
   fail 'first-deployment cleanup did not restore the prior Compose file'
 grep -Fx 'old-caddy' "$test_root/first_deployment_failure/app/Caddyfile" >/dev/null || \
-  fail 'first-deployment cleanup did not restore the prior Caddyfile'
+  fail 'first-deployment cleanup modified the independently managed proxy configuration'
 grep -Fx 'old-deploy' "$test_root/first_deployment_failure/app/deploy.sh" >/dev/null || \
   fail 'first-deployment cleanup did not restore the prior deploy script'
 grep -F 'The first deployment failed; there is no previous image to restore.' \

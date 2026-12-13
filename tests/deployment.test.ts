@@ -16,17 +16,15 @@ describe('production deployment', () => {
     expect(compose).not.toMatch(/replicas\s*:/);
   });
 
-  test('proxies only the Hokm subdomain through the bundled Caddy service', () => {
+  test('joins the external proxy network', () => {
     const compose = repositoryFile('deploy/compose.yaml');
-    const caddy = repositoryFile('deploy/Caddyfile');
+    const workflow = repositoryFile('.github/workflows/deploy.yml');
 
-    expect(compose).toContain('image: caddy:2.10.2-alpine');
-    expect(compose).toContain('"80:80"');
-    expect(compose).toContain('"443:443"');
-    expect(compose).not.toContain('traefik.');
-    expect(caddy).toMatch(/^hokm\.amintronics\.uk\s*\{/m);
-    expect(caddy).toContain('reverse_proxy hokm:3001');
-    expect(caddy).not.toMatch(/^amintronics\.uk\s*\{/m);
+    expect(compose).toMatch(/networks:\s*\n\s+- proxy/);
+    expect(compose).toMatch(/proxy:\s*\n\s+external: true/);
+    expect(compose).not.toContain('80:80');
+    expect(compose).not.toContain('443:443');
+    expect(workflow).not.toContain('Caddyfile');
   });
 
   test('deploys an immutable image and rolls back an unhealthy replacement', () => {
@@ -35,8 +33,6 @@ describe('production deployment', () => {
     expect(script).toContain('docker inspect --format');
     expect(script).toContain('config --quiet');
     expect(script).toContain('compose -f "$candidate_compose" pull');
-    expect(script).toContain('caddy validate');
-    expect(script).toContain('--config /etc/caddy/Caddyfile --adapter caddyfile');
     expect(script).toContain('if ! timeout 120 docker compose up -d --remove-orphans --force-recreate; then');
     expect(script).toContain('--connect-timeout 3 --max-time 5');
     expect(script).toContain('Public health check failed');

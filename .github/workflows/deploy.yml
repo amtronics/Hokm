@@ -131,12 +131,11 @@ jobs:
           VPS_USER: ${{ vars.VPS_USER }}
         run: |
           scp -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
-            deploy/compose.yaml deploy/Caddyfile deploy/deploy.sh "$VPS_USER@$VPS_HOST:/tmp/"
+            deploy/compose.yaml deploy/deploy.sh "$VPS_USER@$VPS_HOST:/tmp/"
           ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
             "$VPS_USER@$VPS_HOST" \
             "sudo install -d -o '$VPS_USER' -g '$VPS_USER' /opt/hokm && \
              sudo install -m 0644 /tmp/compose.yaml /opt/hokm/compose.yaml.next && \
-             sudo install -m 0644 /tmp/Caddyfile /opt/hokm/Caddyfile.next && \
              sudo install -m 0755 /tmp/deploy.sh /opt/hokm/deploy.sh.next"
 
       - name: Deploy immutable image
