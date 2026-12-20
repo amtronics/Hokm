@@ -47,6 +47,7 @@ test('one human plays with three bots, reloads and completes a trick on a narrow
  await expect.poll(()=>page.locator('button[data-card-id]').evaluateAll(cards=>cards.map(card=>card.getAttribute('data-card-id')))).toEqual(hand);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
  expect(await page.locator('button[data-card-id]').evaluateAll(cards=>cards.every(card=>{const r=card.getBoundingClientRect();return r.width>=44&&r.height>=44;}))).toBe(true);
+ await expect(page.locator('button[data-card-id]').last()).toBeInViewport({ratio:1});
  await page.screenshot({path:testInfo.outputPath('bots-mobile.png'),fullPage:true});
  // Check intermediate breakpoints as well as both ends; resize never changes a private hand.
  for(const width of [480,600,1280]) {

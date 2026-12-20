@@ -288,6 +288,8 @@ export function useGame(): GameController {
         }
         cookieConfirmationRef.current = true;
         socket.disconnect();
+        // The first handshake deliberately reconnects with the newly issued cookie.
+        setConnection('connecting');
         socket.connect();
         return;
       }

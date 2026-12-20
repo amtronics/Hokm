@@ -1,13 +1,15 @@
+import { Icon } from './Icon';
 import type { Action } from '../shared/protocol';
 import type { RoomView, Seat } from '../shared/types';
 import { tablePosition } from './table-layout';
-import { useId } from 'react';
+import { type ReactNode, useId } from 'react';
 import { Label, Message, AccessibleLabel, LabeledValue, isolate } from './Label';
 import { TEAM_CLASSES, TEAM_NAMES, teamForSeat } from './teams';
 import { messages } from './messages';
 
 export interface LobbyProps {
   state: RoomView;
+  status?: ReactNode;
   pending: boolean;
   onCommand: (action: Action) => void;
   onLeave: () => void;
@@ -15,7 +17,7 @@ export interface LobbyProps {
   onCopyInviteLink: () => void;
 }
 
-export function Lobby({ state, pending, onCommand, onLeave, onCopyCode, onCopyInviteLink }: LobbyProps) {
+export function Lobby({ state, status, pending, onCommand, onLeave, onCopyCode, onCopyInviteLink }: LobbyProps) {
   const labelId = useId();
   const self = state.players.find((player) => player.id === state.selfId);
   const isHost = state.hostId === state.selfId;
@@ -32,10 +34,11 @@ export function Lobby({ state, pending, onCommand, onLeave, onCopyCode, onCopyIn
           <h1><LabeledValue text="Room" value={state.code} /></h1>
         </div>
         <div className="room-share-actions">
-          <button type="button" className="secondary" onClick={onCopyCode}><Label text="Copy code" /></button>
-          <button type="button" className="secondary" onClick={onCopyInviteLink}><Label text="Copy invite link" /></button>
+          <button type="button" className="secondary" onClick={onCopyCode}><Icon name="copy" /><Label text="Copy code" /></button>
+          <button type="button" className="secondary" onClick={onCopyInviteLink}><Icon name="link" /><Label text="Copy invite link" /></button>
         </div>
       </header>
+      {status}
 
       {state.endedReason && <p className="notice notice--error" role="alert"><Message text={state.endedReason} /></p>}
 
@@ -78,6 +81,7 @@ export function Lobby({ state, pending, onCommand, onLeave, onCopyCode, onCopyIn
       <div className="actions">
         <button
           type="button"
+          className={self?.ready ? 'secondary' : undefined}
           onClick={() => onCommand({ type: 'ready', ready: !self?.ready })}
           disabled={pending || !self || !self.connected}
         >
@@ -91,7 +95,13 @@ export function Lobby({ state, pending, onCommand, onLeave, onCopyCode, onCopyIn
         )}
         <button type="button" className="secondary" onClick={onLeave} disabled={pending}><Label text="Leave room" /></button>
       </div>
-      {isHost && !canStart && <p className="hint"><Label text="All humans must be connected and ready. Start with bots fills empty seats; Start game needs four humans." /></p>}
+      <p className="hint" role="status">
+        {!self?.ready ? <Label text="Press Ready when you’re happy with your seat." />
+          : !humansReady ? <Label text="Waiting for everyone to connect and press Ready." />
+          : !isHost ? <Label text="Waiting for the host." />
+          : canStart ? <Label text="Everyone is ready. Start the game." />
+          : <Label text="Invite more players or start with bots to fill the empty seats." />}
+      </p>
     </main>
   );
 }

@@ -1,5 +1,27 @@
 import { expect, test } from '@playwright/test';
 
+test('the bilingual guide opens by keyboard and returns focus without losing entry details', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/?room=ABC234');
+  const name = page.getByRole('textbox', { name: /Your name/ });
+  await expect(page.locator('#name-hint')).toBeVisible();
+  await name.fill('Amin');
+  await expect(page.getByRole('button', { name: /^Join room / })).toBeEnabled();
+  await expect(page.getByRole('button', { name: /^Join room / })).toBeInViewport();
+  await page.screenshot({ path: testInfo.outputPath('mobile-invite.png'), fullPage: true });
+  const guide = page.getByRole('button', { name: /How to play.*راهنمای بازی/ });
+  await guide.press('Enter');
+  const dialog = page.getByRole('dialog', { name: /How to play.*راهنمای بازی/ });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('listitem')).toHaveCount(5);
+  await page.keyboard.press('Escape');
+  await expect(guide).toBeFocused();
+  await expect(name).toHaveValue('Amin');
+  await expect(page.getByRole('textbox', { name: /Room code/ })).toHaveValue('ABC234');
+  await name.press('Enter');
+  await expect(page.locator('.notice--error')).toContainText('Room not found.');
+});
+
 test('English and Persian controls stay readable through home, lobby and game', async ({ page }, testInfo) => {
   await page.goto('/');
   await expect(page).toHaveTitle('Hokm | حکم');
@@ -8,6 +30,7 @@ test('English and Persian controls stay readable through home, lobby and game', 
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
+  await expect(page.getByRole('button', { name: /^Refresh / })).toBeEnabled();
   await page.screenshot({ path: testInfo.outputPath('bilingual-home.png'), fullPage: true });
   await page.getByRole('textbox', { name: /Your name/ }).fill('امین Test');
   await page.getByRole('textbox', { name: /Room code/ }).fill('۱۲۳۴۵۶');
@@ -37,6 +60,8 @@ test('English and Persian controls stay readable through home, lobby and game', 
   }
   await page.setViewportSize({ width: 360, height: 900 });
   await page.screenshot({ path: testInfo.outputPath('bilingual-lobby.png'), fullPage: true });
+  await page.getByRole('button', { name: /^Copy code / }).click();
+  await expect(page.locator('.shell--lobby .status-region .notice')).toBeInViewport();
   await page.getByRole('button', { name: /^Ready / }).click();
   await page.getByRole('button', { name: /Start with bots.*شروع با ربات‌ها/ }).click();
   await expect(page.getByRole('heading', { name: /Hokm table.*میز حکم/ })).toBeVisible();

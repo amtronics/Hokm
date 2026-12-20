@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 302">
+  <defs>
+    <linearGradient id="paper" x2=".75" y2="1">
+      <stop stop-color="#fffef7"/><stop offset="1" stop-color="#f5e8ce"/>
+    </linearGradient>
+    <linearGradient id="ink" x2=".8" y2="1">
+      <stop stop-color="#165449"/><stop offset="1" stop-color="#042925"/>
+    </linearGradient>
+    <filter id="shadow" x="-.4" y="-.4" width="1.8" height="1.9">
+      <feDropShadow dx="1" dy="8" stdDeviation="7" flood-opacity=".33"/>
+    </filter>
+    <path id="glint" d="M0-12Q1 0 9 0Q1 0 0 12Q-1 0-9 0Q-1 0 0-12" fill="#f3ce82"/>
+    <path id="petal" d="M0-106 13-75 0-63-13-75Z M0-93 6-78 0-72-6-78Z M-13-75 0-80 13-75" />
+    <g id="quarter">
+      <use href="#petal"/><use href="#petal" transform="rotate(22.5)"/>
+      <use href="#petal" transform="rotate(45)"/><use href="#petal" transform="rotate(67.5)"/>
+    </g>
+    <g id="rosette" fill="none" stroke="currentColor" stroke-width=".65">
+      <circle r="89"/><circle r="86"/>
+      <use href="#quarter"/><use href="#quarter" transform="rotate(90)"/>
+      <use href="#quarter" transform="rotate(180)"/><use href="#quarter" transform="rotate(270)"/>
+    </g>
+    <path id="heart" d="M0 39C-9 25-38 9-38-12-38-35-11-41 0-21 11-41 38-35 38-12 38 9 9 25 0 39Z"/>
+    <path id="diamond" d="M0-42 30 0 0 42-30 0Z"/>
+    <path id="spade" d="M0-48C-10-29-44-15-44 9-44 31-17 41-4 18Q-5 35-16 44Q0 40 16 44Q5 35 4 18C17 41 44 31 44 9 44-15 10-29 0-48Z"/>
+    <g id="frame" fill="none" stroke="#c7a364" stroke-width=".85">
+      <path d="M-40-102H58Q58-89 71-89V61M-71 61V-57 M-40-98H54Q55-86 67-85V56"/>
+      <path d="M50-92Q48-80 62-81Q53-87 50-92ZM66-97 63-94 66-91 69-94Z" fill="#c7a364"/>
+    </g>
+    <g id="card">
+      <rect x="-79" y="-110" width="158" height="220" rx="12" fill="url(#paper)" stroke="#d5bc8f"/>
+      <use href="#frame"/><use href="#frame" transform="rotate(180)"/>
+    </g>
+    <path id="ace" fill="currentColor" fill-rule="evenodd" d="M-72-72v-1.8l3-1L-60-99h2.3l9.4 24.2 3 1v1.8h-12v-1.8l3.8-1-2.4-6.5h-8.7l-2.3 6.5 4 1v1.8ZM-63.7-83.7h7l-3.5-9.5Z"/>
+    <g id="vine" stroke="#edc57f" stroke-width="1.1" fill="none" stroke-linecap="round">
+      <path d="M0 35Q1 17 15 8C24 2 25-8 18-12M2 19C16 5 20-3 9-20 M12 11C30 3 33 18 23 21 15 23 14 13 20 14Q24 14 22 17 M25-3C39 10 34 21 27 24"/>
+      <path fill="#edc57f" d="M6 13Q-3 4 11-7Q13 1 6 13M13 9Q10 3 17-3Q19 3 13 9 M1-12Q0-22 0-30Q8-19 1-12"/>
+    </g>
+  </defs>
+  <use href="#rosette" transform="translate(240 151) scale(1.4)" color="#ddb770" opacity=".56"/>
+  <use href="#glint" x="49" y="92"/><use href="#glint" x="438" y="138"/>
+  <use href="#glint" transform="translate(385 35) scale(.7)"/><use href="#glint" transform="translate(18 178) scale(.6)"/>
+  <g color="#bb3541" fill="currentColor">
+    <g transform="translate(152 168) rotate(-21) scale(.91)" filter="url(#shadow)">
+      <use href="#card"/><use href="#ace"/><use href="#heart" transform="translate(-59 -58) scale(.235)"/>
+      <use href="#heart" transform="translate(-6 3) scale(1.15)"/>
+      <g transform="rotate(180)"><use href="#ace"/><use href="#heart" transform="translate(-59 -58) scale(.235)"/></g>
+    </g>
+    <g transform="translate(328 168) rotate(21) scale(.91)" filter="url(#shadow)">
+      <use href="#card"/><use href="#ace"/><use href="#diamond" transform="translate(-59 -58) scale(.235)"/>
+      <use href="#diamond" transform="translate(6 3) scale(1.15)"/>
+      <g transform="rotate(180)"><use href="#ace"/><use href="#diamond" transform="translate(-59 -58) scale(.235)"/></g>
+    </g>
+  </g>
+  <g transform="translate(240 142)" color="#0a3933" fill="currentColor" filter="url(#shadow)">
+    <use href="#card"/><use href="#ace"/><use href="#spade" transform="translate(-59 -58) scale(.22)"/>
+    <g transform="rotate(180)"><use href="#ace"/><use href="#spade" transform="translate(-59 -58) scale(.22)"/></g>
+    <use href="#rosette" transform="scale(.67)" color="#bc9148"/>
+    <use href="#spade" fill="url(#ink)"/>
+    <use href="#vine"/><use href="#vine" transform="scale(-1 1)"/>
+    <use href="#glint" transform="translate(0 -5) scale(.5)"/>
+  </g>
+</svg>

@@ -106,7 +106,11 @@ function createSocketHarness() {
       listeners.get(event)?.delete(listener);
     },
     connect() { socket.connected = true; },
-    disconnect() { socket.connected = false; },
+    disconnect() {
+      if (!socket.connected) return;
+      socket.connected = false;
+      for (const listener of listeners.get('disconnect') ?? []) listener('io client disconnect');
+    },
   };
 
   return {
@@ -207,6 +211,7 @@ describe('useGame entry and discovery lifecycles', () => {
     socketHarness.trigger('connect');
     await settle();
     expect((runtime.current as GameController).error).toMatch(/cookies are required/i);
+    expect((runtime.current as GameController).connection).toBe('disconnected');
 
     (runtime.current as GameController).retryConnection();
     socketHarness.trigger('connect');
@@ -232,6 +237,7 @@ describe('useGame entry and discovery lifecycles', () => {
     socketHarness.setBrowserReply({ ok: true, reconnect: true });
     await mountGame();
     await settle();
+    expect((runtime.current as GameController).connection).toBe('connecting');
     socketHarness.setBrowserReply({ ok: true });
 
     socketHarness.trigger('connect');

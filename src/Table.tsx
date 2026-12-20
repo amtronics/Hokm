@@ -88,13 +88,6 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
         <div className="team-score team--orange"><span><span className="team-dot" aria-hidden="true" /><Label text={`Orange · ${state.selfSeat % 2 === 1 ? 'Your team' : 'Opponents'}`} fa={`نارنجی · ${state.selfSeat % 2 === 1 ? 'تیم شما' : 'حریفان'}`} /></span><strong>{game.scores[1]} <small><Label text="points" /></small></strong></div>
       </section>
 
-      {resolvingTrick ? <p className="turn-notice" role="status"><Label text="Resolving trick…" /></p> : <p className={`turn-notice${yourTurn ? ' turn-notice--yours' : ''}`} role="status">
-        {blocked ? <Label text={pending ? 'Sending your move…' : 'Play is paused'} />
-          : game.phase === 'trump' ? (yourTurn ? <Label text="Choose trump from your first five cards" /> : <Label text={`${playerName(game.hakem)} is choosing trump`} fa={`${playerName(game.hakem, true)} در حال انتخاب حکم است`} />)
-          : game.phase === 'playing' ? (yourTurn ? <Label text="Your turn · Choose a card below" fa="نوبت شماست · یکی از کارت‌های زیر را انتخاب کنید" /> : <Label text={`${playerName(game.turn)} is playing`} fa={`${playerName(game.turn, true)} در حال بازی است`} />)
-          : <Label text={game.phase === 'matchEnd' ? 'Match complete' : 'Hand complete'} />}
-      </p>}
-
       <section className="felt-table" aria-labelledby={`${labelId}-players`}>
         <AccessibleLabel id={`${labelId}-players`} en="Players and current trick" fa="بازیکنان و دور جاری" />
         {state.players.map((player) => (
@@ -106,10 +99,32 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
         </section>
       </section>
 
+      {resolvingTrick ? <p className="turn-notice" role="status"><Label text="Resolving trick…" /></p> : <p className={`turn-notice${yourTurn ? ' turn-notice--yours' : ''}`} role="status">
+        {state.playPaused && !disconnected && state.pausedUntil === null ? <Label text="Card played" />
+          : blocked ? <Label text={pending ? 'Sending your move…' : 'Play is paused'} />
+          : game.phase === 'trump' ? (yourTurn ? <Label text="Choose trump from your first five cards" /> : <Label text={`${playerName(game.hakem)} is choosing trump`} fa={`${playerName(game.hakem, true)} در حال انتخاب حکم است`} />)
+          : game.phase === 'playing' ? (yourTurn ? <Label text="Your turn · Choose a card below" fa="نوبت شماست · یکی از کارت‌های زیر را انتخاب کنید" /> : <Label text={`${playerName(game.turn)} is playing`} fa={`${playerName(game.turn, true)} در حال بازی است`} />)
+          : <Label text={game.phase === 'matchEnd' ? 'Match complete' : 'Hand complete'} />}
+      </p>}
+
+      {game.phase === 'handEnd' && !state.playPaused && (
+        <section className="result" role="status">
+          <h2><Label text="Hand complete" /></h2>
+          <p><LabeledValue text={`${TEAM_NAMES[game.handWinner ?? 0]} · Points won`} fa={`${messages[TEAM_NAMES[game.handWinner ?? 0]]} · امتیاز کسب‌شده`} value={game.handPoints} /></p>
+          {isHost ? <button type="button" disabled={blocked} onClick={() => onCommand({ type: 'next' })}><Label text="Next hand" /></button> : <p><Label text="Waiting for the host." /></p>}
+        </section>
+      )}
+
+      {game.phase === 'matchEnd' && !state.playPaused && (
+        <section className="result" role="status">
+          <h2><Label text={`${TEAM_NAMES[game.winner ?? 0]} wins the match`} fa={`تیم ${messages[TEAM_NAMES[game.winner ?? 0]]} برندهٔ بازی شد`} /></h2>
+          {isHost ? <button type="button" disabled={blocked} onClick={() => onCommand({ type: 'rematch' })}><Label text="Play again" /></button> : <p><Label text="Waiting for the host." /></p>}
+        </section>
+      )}
+
       {game.phase === 'trump' && (
         <section className="trump-picker" aria-labelledby="trump-title">
-          <h2 id="trump-title"><Label text="Choose trump" /></h2>
-          {state.selfSeat !== game.hakem && <p className="hint"><Label text={`Waiting for ${playerName(game.hakem)} to choose.`} fa={`در انتظار انتخاب حکم توسط ${playerName(game.hakem, true)}.`} /></p>}
+          <h2 className="sr-only" id="trump-title"><Label text="Choose trump" /></h2>
           <div className="trump-buttons">
             {SUITS.map((suit) => (
               <button
@@ -130,36 +145,22 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
 
       <Hand
         cards={game.hand}
+        ledSuit={game.trick[0]?.card.suit}
         legalCardIds={game.legalCardIds}
         canPlay={!blocked && game.phase === 'playing' && game.turn === state.selfSeat}
         pending={pending}
         onPlay={(cardId) => onCommand({ type: 'play', cardId })}
       />
 
-        <section className="previous-trick" aria-labelledby="previous-trick-title">
-          <h2 id="previous-trick-title"><Label text="Previous trick" /></h2>
-          {game.lastTrick && !resolvingTrick ? (
-            <>
-              <p className="hint"><Label text={`Won by ${playerName(game.lastTrick.winner)}`} fa={`برنده: ${playerName(game.lastTrick.winner, true)}`} /></p>
-              <details><summary><Label text="View the four cards" /></summary><PlayerCards plays={game.lastTrick.plays} state={state} /></details>
-            </>
-          ) : <p className="hint"><Label text="No previous trick." /></p>}
-        </section>
-
-      {game.phase === 'handEnd' && !state.playPaused && (
-        <section className="result" role="status">
-          <h2><Label text="Hand complete" /></h2>
-          <p><LabeledValue text={`${TEAM_NAMES[game.handWinner ?? 0]} · Points won`} fa={`${messages[TEAM_NAMES[game.handWinner ?? 0]]} · امتیاز کسب‌شده`} value={game.handPoints} /></p>
-          {isHost ? <button type="button" disabled={blocked} onClick={() => onCommand({ type: 'next' })}><Label text="Next hand" /></button> : <p><Label text="Waiting for the host." /></p>}
-        </section>
-      )}
-
-      {game.phase === 'matchEnd' && !state.playPaused && (
-        <section className="result" role="status">
-          <h2><Label text={`${TEAM_NAMES[game.winner ?? 0]} wins the match`} fa={`تیم ${messages[TEAM_NAMES[game.winner ?? 0]]} برندهٔ بازی شد`} /></h2>
-          {isHost ? <button type="button" disabled={blocked} onClick={() => onCommand({ type: 'rematch' })}><Label text="Play again" /></button> : <p><Label text="Waiting for the host." /></p>}
-        </section>
-      )}
+      <section className="previous-trick" aria-labelledby="previous-trick-title">
+        <h2 id="previous-trick-title"><Label text="Previous trick" /></h2>
+        {game.lastTrick && !resolvingTrick ? (
+          <>
+            <p className="hint"><Label text={`Won by ${playerName(game.lastTrick.winner)}`} fa={`برنده: ${playerName(game.lastTrick.winner, true)}`} /></p>
+            <details><summary><Label text="View the four cards" /></summary><PlayerCards plays={game.lastTrick.plays} state={state} /></details>
+          </>
+        ) : <p className="hint"><Label text="No previous trick." /></p>}
+      </section>
     </main>
   );
 }

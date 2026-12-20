@@ -378,6 +378,21 @@ describe('graphical table', () => {
     expect(scoreboard).not.toContain('/ 7');
   });
 
+  it('explains the led suit only when the player must follow it', () => {
+    const state = playing();
+    expect(render(state)).toContain('Play any card.');
+    const heart: CardType = { id: 'hearts-3', rank: 3, suit: 'hearts' };
+    state.game = { ...state.game!, hand: [heart, aceOfSpades], legalCardIds: [heart.id] };
+    expect(render(state)).toContain('Follow hearts.');
+    expect(render(state)).toContain('خال دل را بازی کنید.');
+    expect(render(state, true)).not.toContain('Follow hearts.');
+    state.playPaused = true;
+    expect(render(state)).toContain('Card played');
+    expect(render(state)).not.toContain('Play is paused');
+    state.pausedUntil = Date.now() + 120000;
+    expect(render(state)).toContain('Play is paused');
+  });
+
   it('shows team colours in the previous trick without seat numbers on player cards', () => {
     const state = playing();
     state.game = {

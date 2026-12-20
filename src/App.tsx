@@ -3,7 +3,8 @@ import { Lobby } from './Lobby';
 import { PublicTables } from './PublicTables';
 import { Table } from './Table';
 import { useGame } from './useGame';
-import { Card } from './Card';
+import { HowToPlay } from './HowToPlay';
+import { Icon } from './Icon';
 import { Label, Message, isolate } from './Label';
 import type { RoomVisibility } from '../shared/types';
 
@@ -52,12 +53,24 @@ export function App() {
   }
 
   if (game.state) {
+    const status = <ConnectionStatus error={game.error} notice={game.notice} connection={game.connection} onRetry={game.retryConnection} />;
+    if (!game.state.game) {
+      return (
+        <Lobby
+          state={game.state}
+          status={status}
+          pending={game.pending}
+          onCommand={(action) => void game.command(action)}
+          onLeave={() => void game.leave()}
+          onCopyCode={() => void game.copyCode()}
+          onCopyInviteLink={() => void game.copyInviteLink()}
+        />
+      );
+    }
     return (
       <>
-        {game.state.game
-          ? <Table state={game.state} pending={game.pending} disconnected={game.connection !== 'connected'} onCommand={(action) => void game.command(action)} onLeave={() => void game.leave()} />
-          : <Lobby state={game.state} pending={game.pending} onCommand={(action) => void game.command(action)} onLeave={() => void game.leave()} onCopyCode={() => void game.copyCode()} onCopyInviteLink={() => void game.copyInviteLink()} />}
-        <ConnectionStatus error={game.error} notice={game.notice} connection={game.connection} onRetry={game.retryConnection} />
+        <Table state={game.state} pending={game.pending} disconnected={game.connection !== 'connected'} onCommand={(action) => void game.command(action)} onLeave={() => void game.leave()} />
+        {status}
       </>
     );
   }
@@ -66,20 +79,19 @@ export function App() {
     <main className="shell shell--home">
       <div className="home-layout">
       <header className="home-intro">
-        <p className="eyebrow"><Label text="The classic Persian card game" /></p>
+        <div className="home-cards" aria-hidden="true" />
         <h1><Label text="Hokm" /></h1>
-        <p><Label text="Browse public tables, create a room, or join friends with a code or invite link." /></p>
-        <div className="home-cards" aria-hidden="true">
-          <Card card={{ id: 'hearts-13', suit: 'hearts', rank: 13 }} readonly />
-          <Card card={{ id: 'spades-14', suit: 'spades', rank: 14 }} readonly />
-          <Card card={{ id: 'diamonds-12', suit: 'diamonds', rank: 12 }} readonly />
-        </div>
-        <p className="home-footnote"><Label text="Friends around a table. Or a few clever bots." /></p>
+        <p className="subtitle"><Label text="The classic Persian card game" /></p>
+        <p className="sr-only"><Label text="Browse public tables, create a room, or join friends with a code or invite link." /></p>
+        <HowToPlay />
       </header>
 
       <div className="entry-forms">
         <h2><Label text="Take your seat" /></h2>
-        <label><Label text="Your name" /><input
+        <label><Label text="Your name" /><span className="name-field"><Icon name="user" /><input
+            form={code ? 'join-room' : 'create-room'}
+            aria-describedby={validCode && !name.trim() ? 'name-hint' : undefined}
+            placeholder="Nickname  /  نام مستعار"
             ref={nameInputRef}
             name="name"
             dir="auto"
@@ -88,22 +100,24 @@ export function App() {
             required
             value={name}
             onChange={(event) => setName(event.target.value)}
-          />
+          /></span>
         </label>
+        {validCode && !name.trim() && <p className="hint" id="name-hint" role="status"><Label text="Enter your name to join this room." /></p>}
 
-        <form onSubmit={create}>
+        <form id="create-room" onSubmit={create}>
           <fieldset className="visibility-choice">
             <legend><Label text="Room visibility" /></legend>
-            <p><Label text="Public tables appear in the list. Private rooms require a code or invite link." /></p>
             <label>
-              <input type="radio" name="visibility" value="public" checked={visibility === 'public'} onChange={() => setVisibility('public')} /><Label text="Public" /></label>
+              <input type="radio" name="visibility" value="public" checked={visibility === 'public'} onChange={() => setVisibility('public')} /><Icon name="globe" /><Label text="Public" /></label>
             <label>
-              <input type="radio" name="visibility" value="private" checked={visibility === 'private'} onChange={() => setVisibility('private')} /><Label text="Private" /></label>
+              <input type="radio" name="visibility" value="private" checked={visibility === 'private'} onChange={() => setVisibility('private')} /><Icon name="lock" /><Label text="Private" /></label>
+            <p aria-live="polite"><Label text={visibility === 'public' ? 'Anyone can find and join this table.' : 'Guests need a room code or invite link.'} /></p>
           </fieldset>
-          <button type="submit" disabled={game.pending || !name.trim() || game.connection !== 'connected'}><Label text="Create room" /></button>
+          <button type="submit" className={validCode ? 'secondary' : undefined} disabled={game.pending || !name.trim() || game.connection !== 'connected'}><Icon name="plus" /><Label text="Create room" /></button>
         </form>
 
-        <form className="join-form" onSubmit={join}>
+        <div className="divider"><Label text="or" /></div>
+        <form id="join-room" className="join-form" onSubmit={join}>
           <label><Label text="Room code" /><input
               name="code"
               dir="ltr"
@@ -119,7 +133,7 @@ export function App() {
             />
           </label>
           <p id="room-code-hint" className={invalidCode ? 'hint code-hint code-hint--error' : 'hint code-hint'} aria-live="polite"><Label text="Use 6 English letters (A–Z) or digits (2–9)." fa={`۶ نویسه از حروف انگلیسی (${isolate('A–Z')}) یا ارقام (${isolate('2–9')}) وارد کنید.`} /></p>
-          <button type="submit" disabled={game.pending || !name.trim() || !validCode || game.connection !== 'connected'}><Label text="Join room" /></button>
+          <button type="submit" className={validCode ? undefined : 'secondary'} disabled={game.pending || !name.trim() || !validCode || game.connection !== 'connected'}><Icon name="enter" /><Label text="Join room" /></button>
         </form>
         <ConnectionStatus error={game.error} notice={game.notice} connection={game.connection} onRetry={game.retryConnection} revealError />
       </div>

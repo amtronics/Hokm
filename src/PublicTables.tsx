@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import { Label, Message, AccessibleLabel, LabeledValue, isolate } from './Label';
 import { useId, useState } from 'react';
 import type { PublicTableSummary } from '../shared/types';
@@ -39,11 +40,8 @@ export function PublicTables({
   return (
     <section className="public-tables" aria-labelledby="public-tables-title">
       <div className="public-tables-heading">
-        <div>
-          <p className="eyebrow"><Label text="Find a game" /></p>
-          <h2 id="public-tables-title"><Label text="Available public tables" /></h2>
-        </div>
-        <button type="button" className="secondary" onClick={onRefresh} disabled={disabled || loading}><Label text="Refresh" /></button>
+        <h2 id="public-tables-title"><Icon name="people" /><Label text="Available public tables" /></h2>
+        <button type="button" className="secondary" onClick={onRefresh} disabled={disabled || loading}><Icon name="refresh" /><Label text="Refresh" /></button>
       </div>
 
       {loading ? <p className="public-tables-status" aria-busy="true"><Label text="Loading public tables..." /></p>
