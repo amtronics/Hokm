@@ -13,7 +13,7 @@ describe('bilingual interface', () => {
     expect(html).not.toContain('aria-label=');
   });
   it('offers Persian text for the home entry controls', () => {
-    const html = renderToStaticMarkup(createElement(App));
+    const html = renderToStaticMarkup(createElement(App, { initialGame: 'hokm' }));
     for (const translation of ['نام شما', 'ساخت اتاق', 'ورود به اتاق', 'کد اتاق']) {
       expect(html).toContain(translation);
     }

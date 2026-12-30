@@ -1,4 +1,5 @@
 import { test, expect, type Browser, type Page, type BrowserContext, type TestInfo } from '@playwright/test';
+import { openHokm } from '../tests/open-hokm';
 
 async function table(browser:Browser,testInfo:TestInfo) {
  const contexts:BrowserContext[]=[];const pages:Page[]=[];const errors:string[]=[];
@@ -6,7 +7,7 @@ async function table(browser:Browser,testInfo:TestInfo) {
   const context=await browser.newContext({...testInfo.project.use,baseURL:'http://localhost:5173'});
   contexts.push(context);const page=await context.newPage();pages.push(page);
   page.on('pageerror',error=>errors.push(error.message));
-  await page.goto('/');await page.getByRole('textbox',{name: /^Your name(?: |$)/}).fill('Player '+(i+1));
+  await openHokm(page);await page.getByRole('textbox',{name: /^Your name(?: |$)/}).fill('Player '+(i+1));
   if(i===0)await page.getByRole('button',{name: /^Create room(?: |$)/}).click();
   else {
    const heading=await pages[0].getByRole('heading',{name:/^Room /}).innerText();

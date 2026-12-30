@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-150 -150 300 300" fill="none" stroke="#f6d080" stroke-width="1" opacity=".19">
+  <defs>
+    <g id="petal">
+      <path d="M0 0l14-70-14-43-14 43zM0-41l6-29-6-16-6 16zM0-95l3 6-3 6-3-6z"/>
+      <path d="M0-148q0 15 11 25t-11 27q-22-17-11-27t11-25zM0-136q2 10 8 16t-8 19q-14-13-8-19t8-16z"/>
+      <circle cy="-116" r="3"/>
+      <path d="M0-99Q22-98 24-116Q15-123 14-138Q28-124 24-116Q17-99 29-92Q11-97 8-82"/>
+      <path d="M0-68l14-14 18 6 12 19M0-69l-14-13-18 6-12 19"/>
+    </g>
+    <g id="quarter">
+      <use href="#petal"/><use href="#petal" transform="rotate(22.5)"/>
+      <use href="#petal" transform="rotate(45)"/><use href="#petal" transform="rotate(67.5)"/>
+    </g>
+  </defs>
+  <circle r="31"/><circle r="33"/><circle r="62"/><circle r="92"/><circle r="118"/>
+  <use href="#quarter"/><use href="#quarter" transform="rotate(90)"/>
+  <use href="#quarter" transform="rotate(180)"/><use href="#quarter" transform="rotate(270)"/>
+</svg>

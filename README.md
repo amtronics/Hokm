@@ -1,5 +1,18 @@
-# Hokm
-A graphical, responsive four-seat Hokm game for phone and desktop browsers. Play with 1-4 humans; tactical server-side bots can fill empty seats. The felt table and cream playing cards use React and CSS, with no image downloads or additional graphics dependencies. Players use guest nicknames; there are no accounts or matchmaking.
+# Darbar · Persian Card Club
+
+Choose one of three free Persian card games on a phone or desktop. The lobby switches between English and Persian with **فارسی** or **EN**. The book beside each Play button opens that game's rules.
+
+| Table | Players | What to do |
+| --- | --- | --- |
+| **Hokm** · حکم | 1–4 humans, bots fill empty seats | Partner up, choose trump as Hakem and win seven tricks. First team to seven match points wins. |
+| **Pasur** · پاسور | One player and one bot | Capture cards worth eleven together, take special cards and score sweeps over six packets. |
+| **Shelem** · شلم | One player and three bots | Bid for the contract, manage the kitty and win point cards with your partner in one 165-point deal. |
+
+**Hokm** keeps the online four-seat game. Choose **Play** on its portrait or bookmark `/?game=hokm` to go straight to room entry. Guests use nicknames. The club lobby shows up to three open public rooms, with a full searchable list in Hokm. **Join with code** and **Create room** focus the corresponding field. A valid room invitation or previously active seat takes you to Hokm directly.
+
+**Pasur** and **Shelem** start immediately on this device. The bot hands and game state stay in the browser. A replay shuffles a fresh deck. Leaving or reloading ends the local deal. See [house rules](docs/rules.md) for the variants and scoring.
+
+**My games** lists the latest 20 completed games with your side's score first. Start with 1,000 virtual chips and earn 100 per win. Draws, losses and unfinished games cost nothing. Chips have no cash value and cannot be purchased, transferred or redeemed. The balance, results and language preference are local to the browser. If storage is blocked, you can still play and see results until you refresh.
 
 ## Run locally
 Use Node.js 24 LTS and pnpm 10.32.1.
@@ -11,7 +24,7 @@ pnpm dev
 Open http://localhost:5173. The frontend proxies the multiplayer connection to port 3001.
 For phones on the same Wi-Fi, open the Network URL printed by Vite (the PC's LAN address with :5173). The PC must remain running and the network must permit connections. Internet play requires deployment; localhost links do not reach other households.
 
-## Public and private tables
+## Public and private Hokm tables
 Choose **Public** (the default) to create a player-created table that visitors can browse. A public table is listed only while it is a waiting lobby with an empty seat and at least one connected human. The browser shows tables in batches of 20 and can filter them by host name or room code. **Private** rooms are unlisted, but anyone with the six-character code or a `/?room=ABC234` invite can join. Public tables also accept direct code and invite joins. Older clients that omit visibility create private rooms so their existing behavior remains safe.
 
 The table list is advisory, not a reservation: another visitor can take the final seat after it is shown and before Join completes. Disconnected lobby seats still count as occupied during the existing 120-second reconnect grace period. Running games and completed matches do not admit new humans. After the host chooses Play again, an eligible public room returns to the lobby and can reappear in discovery.
@@ -22,7 +35,7 @@ Create a room with a nickname and share its six-character code. Nicknames are tr
 
 Hakem chooses trump using their first five cards. Legal cards are enabled on your turn; tap/click one to play, or Tab to it and press Enter/Space. The host advances completed hands and returns a completed match to the lobby with Play again. See [the full rules](docs/rules.md).
 
-## Graphical interface
+## Hokm interface
 The home screen, public-table list, lobby and game use English and Persian together. Short labels sit side by side where space allows. Longer instructions show Persian beneath English. Persian text is marked `lang="fa"` and isolated right-to-left. Player names use automatic direction, and room codes remain left-to-right. Shared wording lives in `src/messages.ts`, rendered through `Label`. Known connection and server messages are translated by `Message`, while unexpected server details remain visible unchanged. Accessible card and action labels include both languages.
 
 Open **How to play** on the home screen for a quick guide to partnerships, trump and scoring. Close it with Escape or the close button to resume entering your details. Pressing Enter in the name field creates a room with the selected visibility when the code is empty. With a code present, Enter joins that room once the code is valid. A valid invite or a public table selected before entering a name prompts you for a nickname. Use the **Public tables** link beside the guide to see how many tables are waiting and jump directly to the list. A check mark shows the selected room visibility. When the code has the required format, **Join room** becomes the primary action. The server checks whether the room exists when you join. The public list uses four indicators alongside the occupied-seat count.
@@ -39,7 +52,7 @@ During a trick, the table marks the winning card so far and explains whether it 
 
 The server enforces a 600ms pause after each ordinary card before the next player can act. After the fourth card, all four cards remain in the centre for a 1.2-second trick reveal before the winner can lead or hand and match controls appear.
 
-## Connection behavior
+## Hokm connection behavior
 The server assigns each browser profile a random, signed `HttpOnly`, `SameSite=Strict` cookie and permits it to hold only one active or reconnectable player session. Reloading within two minutes restores the seat and private hand associated with the browser cookie. If the tab has saved credentials but the server no longer has a seat for this browser, the tab clears those credentials, shows **Session expired. Please join again.** in English and Persian, and resumes listing public tables. Opening another tab automatically restores that browser profile's existing seat and disables the old connection instead of creating another player. Cookies are required to play; separate profiles, private contexts and devices receive separate identities.
 
 When someone disconnects during a match, play pauses for 120 seconds after the server detects the disconnect. Returning before their deadline restores the same private seat and hand. At the deadline their credentials expire, and the server replaces them with a bot on its next one-second cleanup sweep. An explicit Leave replaces them immediately. The bot inherits the same seat, team and remaining cards; trump, turn, trick history and scores stay intact. The table identifies whom the bot replaced.
@@ -102,6 +115,8 @@ HOKM_IMAGE=ghcr.io/amtronics/hokm:<full-commit-sha> /opt/hokm/deploy.sh
 The same command performs a rollback when given the last known-good commit SHA. Confirm the result with `curl --fail https://hokm.amintronics.uk/health`.
 
 ## Structure
+- src/Casino.tsx and src/club.ts handle table selection, guides, chip rewards and browser history. Illustrations are bundled in src/art/.
+- shared/pasur.ts and shared/shelem.ts implement the local rules and bot choices. Each table shuffles via src/shuffle.ts and schedules its next bot turn in React.
 - shared/rules.ts: pure game state transitions, separate from transport and UI.
 - shared/types.ts and protocol.ts: private-view types and validated commands.
 - server/rooms.ts: authoritative room/game lifecycle and view projection.

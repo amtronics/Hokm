@@ -1,0 +1,101 @@
+/* Shared surface for local deals. Individual layouts live alongside the games. */
+body:has(.local-table) {
+  background: url('./club-tile.svg'), radial-gradient(ellipse at 50% 35%, #0f3934, #05191a);
+}
+.local-table {
+  width: min(100% - 3rem, 66.25rem);
+  margin: auto;
+  padding: clamp(1rem, 4vh, 2.6rem) 0;
+  display: grid;
+  gap: .875rem;
+  grid-template-columns: minmax(0, 1fr);
+  text-align: center;
+}
+.local-heading, .local-score, .local-hand, .local-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .65rem;
+}
+.local-heading {
+  justify-content: space-between;
+  border-bottom: 1px solid #edc47450;
+  padding-bottom: 1rem;
+}
+.local-heading h1 { font-size: clamp(1.9rem, 3vw, 2.7rem); }
+.local-heading .persian { color: var(--gold); }
+.local-heading button.secondary { color: var(--paper); border-color: #ecc6796e; }
+.local-score {
+  gap: .55rem 1.6rem;
+  font-size: .96rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.local-score .persian { color: #c8dbcd; }
+.local-felt {
+  background: radial-gradient(ellipse at 50% 35%, #126553, #074237 75%, #072c29);
+  border: 1px solid #deb974;
+  box-shadow: inset 0 0 0 5px #00191a75, inset 0 0 0 6px #d7b56860, 0 12px 40px #00100f5c;
+  border-radius: 26px;
+  padding: 1.3rem;
+}
+.local-status { color: var(--gold); text-align: center; font-weight: 550; }
+.local-hand { gap: clamp(6px, .8vw, 10px); }
+.local-table .card { width: clamp(44px, 6.2vw, 72px); height: clamp(64px, 9vw, 104px); }
+.local-table button.card:disabled { opacity: .72; }
+.local-table button.card:focus-visible { outline-color: #efc570; outline-offset: 2px; }
+.local-actions button:not(.secondary), .local-result button:not(.secondary) {
+  color: #2e200d;
+  background: linear-gradient(#ffe6a8, #eab86b);
+  border: 1px solid #ffdd93;
+}
+.local-actions button:hover:enabled:not(.secondary),
+.local-result button:hover:enabled:not(.secondary) { background: #ffdf91; }
+.local-result {
+  padding: 1.35rem;
+  border-radius: 18px;
+  border: 1px solid #efc67a;
+  text-align: center;
+  background: #0b302b;
+}
+.local-result h2 { color: var(--gold); }
+.local-result > * + * { margin-top: .8rem; }
+.local-table button { touch-action: manipulation; }
+.local-table.sl-table:has(.sl-kitty) .sl-hand button.card:disabled {
+  opacity: .95;
+  background: #fff9ea;
+}
+.local-table.sl-table:has(.sl-kitty) .sl-hand button.card:disabled .card-suit { opacity: .85; }
+
+@media (min-width: 961px) {
+  .local-felt {
+    background: url('./mandala.svg') left -145px center / 300px auto no-repeat,
+      url('./mandala.svg') right -145px center / 300px auto no-repeat,
+      radial-gradient(ellipse at 50% 35%, #126553, #074237 75%, #072c29);
+  }
+}
+
+@media (max-width: 960px) {
+  .local-table.pasur .local-hand button.card { width: clamp(56px, 16vw, 70px); height: clamp(80px, 23vw, 100px); }
+  .local-table { width: min(100% - 1.4rem, 55rem); gap: .7rem; padding-block: 1rem; }
+  .local-table .card-corner { position: static; }
+  .local-table .card-corner--bottom, .local-table .card-corner > :last-child { display: none; }
+  .local-table .card-rank { font-size: 1.1rem; }
+  .local-table .card-suit { font-size: 1.4rem; }
+  .local-score { gap: .4rem .8rem; font-size: .85rem; }
+  .local-heading { gap: .6rem; padding-bottom: .8rem; }
+  .local-heading button { font-size: .85rem; padding: .4rem .65rem; }
+  .local-actions { gap: .6rem; }
+}
+@media (max-width: 620px) {
+  .local-table { gap: .6rem; padding-block: .65rem; }
+  .local-heading h1 { order: -1; width: 100%; font-size: 1.65rem; }
+  .local-heading button { flex: 1; font-size: .8rem; }
+  .local-heading button .bilingual { flex-direction: column; gap: 0; }
+  .local-felt { padding: .9rem .65rem; border-radius: 18px; }
+  .local-status, .local-actions { font-size: .875rem; }
+  .local-hand { gap: 6px; }
+  .local-table .card { border-radius: 6px; }
+  .local-result { padding: 1rem; }
+}

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openHokm } from '../tests/open-hokm';
 
 const ACK_DELAY_MS = 5_500;
 
@@ -29,7 +30,7 @@ async function delayedAcknowledgement(page: Page) {
 }
 
 async function openHome(page: Page, delay: Awaited<ReturnType<typeof delayedAcknowledgement>>) {
-  await page.goto('/');
+  await openHokm(page);
   await delay.waitUntilRouted();
   await expect(page.getByRole('button', { name: /^Create room(?: |$)/ })).toBeVisible();
 }
