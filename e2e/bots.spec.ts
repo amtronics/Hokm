@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openHokm } from '../tests/open-hokm';
 import type { AddressInfo } from 'node:net';
 import { createHokmServer } from '../server/index';
 
@@ -13,7 +14,7 @@ test.beforeAll(async()=>{
 test.afterAll(async()=>{await app?.close();});
 
 async function start(page:Page) {
- await page.goto(appUrl);
+ await openHokm(page, appUrl);
  await page.getByRole('textbox',{name: /^Your name(?: |$)/}).fill('Solo human');
  await page.getByRole('button',{name: /^Create room(?: |$)/}).click();
  await expect(page.getByRole('button',{name: /^Start with bots(?: |$)/})).toBeDisabled();

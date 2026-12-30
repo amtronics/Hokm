@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
+import { openHokm } from '../tests/open-hokm';
 import { io as connectSocket, type Socket } from 'socket.io-client';
 import { randomUUID } from 'node:crypto';
 
@@ -37,14 +38,14 @@ function independentContext(browser: Browser, testInfo: TestInfo): Promise<Brows
 }
 
 async function createPublicTable(page: Page, name: string): Promise<string> {
-  await page.goto('/');
+  await openHokm(page);
   await page.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill(name);
   await page.getByRole('button', { name: /^Create room(?: |$)/ }).click();
   return (await page.getByRole('heading', { name: /^Room / }).innerText()).match(/\b([A-Z2-9]{6})\b/)![1];
 }
 
 async function joinPublicTable(page: Page, name: string, code: string): Promise<void> {
-  await page.goto('/');
+  await openHokm(page);
   await page.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill(name);
   const row = publicTableRow(page, code);
   await expect(row).toBeVisible();
@@ -63,7 +64,7 @@ test('public-table search batches results and keeps live server ordering', async
   const hosts = await Promise.all(Array.from({ length: 41 }, (_, index) => createSocketTable(`${batchPrefix} Host ${index + 1}`)));
   let guest: Socket | null = null;
   try {
-    await page.goto('/');
+    await openHokm(page);
     const rows = page.locator('.public-table');
     const search = page.getByRole('searchbox', { name: /^Search tables(?: |$)/ });
     await search.fill(batchPrefix);
@@ -133,18 +134,18 @@ test('visitors discover a public table while private tables stay unlisted but ac
   const visitor = await visitorContext.newPage();
   const invitee = await inviteeContext.newPage();
   try {
-    await publicHost.goto('/');
+    await openHokm(publicHost);
     await publicHost.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill('Public Host');
     await publicHost.getByRole('button', { name: /^Create room(?: |$)/ }).click();
     const publicCode = (await publicHost.getByRole('heading', { name: /^Room / }).innerText()).match(/\b([A-Z2-9]{6})\b/)![1];
 
-    await privateHost.goto('/');
+    await openHokm(privateHost);
     await privateHost.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill('Private Host');
     await privateHost.getByRole('radio', { name: /^Private(?: |$)/ }).check();
     await privateHost.getByRole('button', { name: /^Create room(?: |$)/ }).click();
     const privateCode = (await privateHost.getByRole('heading', { name: /^Room / }).innerText()).match(/\b([A-Z2-9]{6})\b/)![1];
 
-    await visitor.goto('/');
+    await openHokm(visitor);
     await expect(publicTableRow(visitor, publicCode)).toBeVisible();
     await expect(publicTableRow(visitor, privateCode)).toHaveCount(0);
     await visitor.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill('Visitor');
@@ -184,7 +185,7 @@ test('a public-table entry error is revealed at the bottom of the seat card', as
   const guest = await guestContext.newPage();
   try {
     const code = await createPublicTable(host, 'Duplicate Host');
-    await guest.goto('/');
+    await openHokm(guest);
     await expect(publicTableRow(guest, code)).toBeVisible();
     await guest.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill('duplicate host');
 
@@ -206,7 +207,7 @@ test('keyboard users select private visibility, create a room and join it by cod
   try {
     const host = await hostContext.newPage();
     const guest = await guestContext.newPage();
-    await host.goto('/');
+    await openHokm(host);
     await host.getByRole('textbox', { name: /^Your name(?: |$)/ }).focus();
     await host.keyboard.type('Keyboard Host');
     await host.getByRole('radio', { name: /^Private(?: |$)/ }).focus();
@@ -217,7 +218,7 @@ test('keyboard users select private visibility, create a room and join it by cod
     await host.keyboard.press('Enter');
     const code = (await host.getByRole('heading', { name: /^Room / }).innerText()).match(/\b([A-Z2-9]{6})\b/)![1];
 
-    await guest.goto('/');
+    await openHokm(guest);
     await guest.getByRole('textbox', { name: /^Your name(?: |$)/ }).focus();
     await guest.keyboard.type('Keyboard Guest');
     await guest.getByRole('textbox', { name: /^Room code(?: |$)/ }).focus();
@@ -243,7 +244,7 @@ test('only one visitor claims the final public seat and full tables leave discov
     );
     const code = await createPublicTable(host, 'Capacity Host');
 
-    await watcher.goto('/');
+    await openHokm(watcher);
     const watcherRow = publicTableRow(watcher, code);
     await expect(watcherRow).toBeVisible();
     await joinPublicTable(firstGuest, 'First guest', code);
@@ -256,8 +257,8 @@ test('only one visitor claims the final public seat and full tables leave discov
     ]);
 
     await Promise.all([
-      firstContender.goto('/'),
-      secondContender.goto('/'),
+      openHokm(firstContender),
+      openHokm(secondContender),
     ]);
     await Promise.all([firstJoinBoundary.waitUntilRouted(), secondJoinBoundary.waitUntilRouted()]);
     await Promise.all([
@@ -302,7 +303,7 @@ test('discovery reports a reconnecting public guest until that guest restores th
     const watcher = await watcherContext.newPage();
     const code = await createPublicTable(host, 'Reconnect Host');
 
-    await watcher.goto('/');
+    await openHokm(watcher);
     const watcherRow = publicTableRow(watcher, code);
     await expect(watcherRow).toBeVisible();
     await joinPublicTable(guest, 'Reconnect Guest', code);
@@ -341,7 +342,7 @@ test('public-table controls fit the 360px mobile layout', async ({ browser, page
     const host = await hostContext.newPage();
     const code = await createPublicTable(host, 'Mobile Host');
 
-    await page.goto('/');
+    await openHokm(page);
     const row = publicTableRow(page, code);
     const entryControls = page.locator('.entry-forms input:not([type="radio"]), .entry-forms form > button');
     await expect(entryControls).toHaveCount(4);

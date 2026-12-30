@@ -46,7 +46,7 @@ describe('Card', () => {
 
 describe('App', () => {
   it('renders accessible create and join controls on the home screen', () => {
-    const html = renderToStaticMarkup(createElement(App));
+    const html = renderToStaticMarkup(createElement(App, { initialGame: 'hokm' }));
     const entryStart = html.indexOf('<div class="entry-forms">');
     const publicTablesStart = html.indexOf('<section class="public-tables"');
     const entryMarkup = html.slice(entryStart, publicTablesStart);

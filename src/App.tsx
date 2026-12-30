@@ -1,4 +1,8 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { Casino } from './Casino';
+import { PasurTable } from './PasurTable';
+import { ShelemTable } from './ShelemTable';
+import { useClub, type Game, type Scores } from './club';
 import { Lobby } from './Lobby';
 import { PublicTables } from './PublicTables';
 import { Table } from './Table';
@@ -13,19 +17,52 @@ export function inviteCodeFromSearch(search: string): string {
   return /^[A-Z2-9]{6}$/.test(code) ? code : '';
 }
 
-export function App() {
+export function App({ initialGame }: { initialGame?: 'hokm' }) {
   const game = useGame();
+  const { club, finish } = useClub(game.state);
   const [name, setName] = useState('');
   const [code, setCode] = useState(() =>
     typeof window === 'undefined' ? '' : inviteCodeFromSearch(window.location.search));
+  const [screen, setScreen] = useState<Game | 'lobby'>(code || initialGame ? 'hokm' : 'lobby');
+  const focusField = useRef<'name' | 'code' | null>(null);
+  const codeInputRef = useRef<HTMLInputElement>(null);
+  const finishPasur = useCallback((scores: Scores) => finish('pasur', scores), [finish]);
+  const finishShelem = useCallback((scores: Scores) => finish('shelem', scores), [finish]);
   const [visibility, setVisibility] = useState<RoomVisibility>('public');
   const nameInputRef = useRef<HTMLInputElement>(null);
   const validCode = /^[A-Z2-9]{6}$/.test(code);
   const invalidCode = code.length > 0 && !/^[A-Z2-9]{0,6}$/.test(code);
 
   useEffect(() => {
-    if (game.state && !game.pending) setCode('');
+    if (game.state && !game.pending) {
+      setCode('');
+      setScreen('hokm');
+    }
   }, [game.state?.code, game.pending]);
+
+  useEffect(() => {
+    if (game.error === 'Session expired. Please join again.') {
+      setScreen(current => current === 'lobby' ? 'hokm' : current);
+    }
+  }, [game.error]);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    if (screen !== 'hokm') return;
+    if (focusField.current === 'name') nameInputRef.current?.focus();
+    if (focusField.current === 'code') codeInputRef.current?.focus();
+    focusField.current = null;
+  }, [screen]);
+
+  function returnToLobby() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('room');
+    url.searchParams.delete('game');
+    url.hash = '';
+    try { window.history.replaceState({}, '', url); } catch { /* Navigation still works in memory. */ }
+    setCode('');
+    setScreen('lobby');
+  }
 
   const create = (event: FormEvent) => {
     event.preventDefault();
@@ -75,6 +112,16 @@ export function App() {
     );
   }
 
+  if (screen === 'pasur') return <PasurTable onFinish={finishPasur} onLeave={returnToLobby} />;
+  if (screen === 'shelem') return <ShelemTable onFinish={finishShelem} onLeave={returnToLobby} />;
+  if (screen === 'lobby') {
+    return <Casino club={club} game={game} onPlay={setScreen} onRoom={(field, roomCode = '') => {
+      setCode(roomCode);
+      focusField.current = field;
+      setScreen('hokm');
+    }} />;
+  }
+
   return (
     <main className="shell shell--home">
       <div className="home-layout">
@@ -84,6 +131,9 @@ export function App() {
         <p className="subtitle"><Label text="The classic Persian card game" /></p>
         <p className="sr-only"><Label text="Browse public tables, create a room, or join friends with a code or invite link." /></p>
         <div className="home-links">
+          <button type="button" className="secondary how-to back-to-club" disabled={game.pending} onClick={returnToLobby}>
+            <Icon name="back" /><Label text="Back to lobby" fa="بازگشت به سالن" />
+          </button>
           <HowToPlay />
           <a href="#public-tables-title">
             <Icon name="people" />
@@ -135,6 +185,7 @@ export function App() {
         <div className="divider"><Label text="or" /></div>
         <form id="join-room" className="join-form" data-complete={validCode} onSubmit={join}>
           <label><Label text="Room code" /><input
+              ref={codeInputRef}
               name="code"
               dir="ltr"
               aria-invalid={invalidCode || undefined}

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openHokm } from '../tests/open-hokm';
 import type { AddressInfo } from 'node:net';
 import { createHokmServer } from '../server/index';
 
@@ -12,10 +13,10 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { await app?.close(); });
 async function enter(host: Page, guest: Page, hostName = 'Departing friend') {
- await host.goto(url); await host.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill(hostName);
+ await openHokm(host, url); await host.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill(hostName);
  await host.getByRole('button', { name: /^Create room(?: |$)/ }).click();
  const code = (await host.getByRole('heading', { name: /^Room / }).innerText()).match(/\b([A-Z2-9]{6})\b/)![1];
- await guest.goto(url); await guest.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill('Remaining friend');
+ await openHokm(guest, url); await guest.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill('Remaining friend');
  await guest.getByRole('textbox', { name: /^Room code(?: |$)/ }).fill(code);
  await guest.getByRole('button', { name: /^Join room(?: |$)/ }).click();
  await guest.getByRole('button', { name: /^Ready(?: |$)/ }).click();
@@ -36,7 +37,7 @@ test('a second tab in one browser profile restores the same seat instead of join
  const context = await browser.newContext();
  try {
   const first = await context.newPage();
-  await first.goto(url);
+  await openHokm(first, url);
   await first.getByRole('textbox', { name: /^Your name(?: |$)/ }).fill('One browser');
   await first.getByRole('button', { name: /^Create room(?: |$)/ }).click();
   await expect(first.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();

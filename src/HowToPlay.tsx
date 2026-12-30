@@ -10,6 +10,10 @@ const rules = [
   'Win a hand for one point. A 7–0 win earns two points for the Hakem’s team or three for their opponents. First to seven points wins the match.',
 ] as const;
 
+export function HokmRules() {
+  return <ol>{rules.map(rule => <li key={rule}><Label text={rule} /></li>)}</ol>;
+}
+
 export function HowToPlay() {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
@@ -25,7 +29,7 @@ export function HowToPlay() {
             <Icon name="close" /><span className="sr-only"><Label text="Close" /></span>
           </button>
         </header>
-        <ol>{rules.map(rule => <li key={rule}><Label text={rule} /></li>)}</ol>
+        <HokmRules />
       </dialog>
     </>
   );

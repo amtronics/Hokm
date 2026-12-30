@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openHokm } from '../tests/open-hokm';
 
 test('the bilingual guide opens by keyboard and returns focus without losing entry details', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 360, height: 800 });
@@ -23,8 +24,8 @@ test('the bilingual guide opens by keyboard and returns focus without losing ent
 });
 
 test('English and Persian controls stay readable through home, lobby and game', async ({ page }, testInfo) => {
-  await page.goto('/');
-  await expect(page).toHaveTitle('Hokm | حکم');
+  await openHokm(page);
+  await expect(page).toHaveTitle('Darbar · Persian Card Club | دربار');
   await expect(page.getByRole('textbox', { name: /Your name.*نام شما/ })).toBeVisible();
   for (const width of [320, 360, 600, 1280]) {
     await page.setViewportSize({ width, height: 900 });

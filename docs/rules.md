@@ -1,4 +1,6 @@
-# Rules used in this MVP
+# Darbar house rules
+
+## Hokm · حکم
 Baseline: [Pagat's four-player Hokm rules](https://www.pagat.com/whist/hokm.html), with manually selected partnerships in the lobby.
 
 - Four players, partners opposite. In the interface, Blue is seats 1 and 3 and Orange is seats 2 and 4.
@@ -16,3 +18,21 @@ Baseline: [Pagat's four-player Hokm rules](https://www.pagat.com/whist/hokm.html
 - There are no redeals, special hand declarations, 13-trick continuation bonuses, alternative match lengths or other house rules in this version.
 
 The server decides every turn and result. Other players' hands and undealt cards are never sent to your browser.
+
+## Pasur · پاسور
+
+This two-seat game uses one deck. Each player receives four cards, with four face up on the table. Opening jacks are replaced. When both hands run out, deal another four cards to each player, leaving the table intact. There are six packets in total.
+
+- Play one card from your hand. If it can capture, you must do so. Otherwise it stays face up on the table.
+- Add an ace through ten to one or more table cards to make eleven. Aces count as one. For example, a seven can capture a four, or an ace with a three. Choose one combination when several are possible.
+- A queen takes one queen and a king takes one king. A jack takes all jacks and number cards, including aces, leaving kings and queens behind.
+- A non-jack capture that clears the table scores a five-point sur, except on the final play. The last player to capture takes any leftovers.
+- Count one per ace and jack, two for the two of clubs and three for the ten of diamonds. At least seven clubs earn seven more points. Add the sur bonuses. The higher score wins.
+
+## Shelem · شلم
+
+Partners sit opposite each other. Each player gets twelve cards and the remaining four form the kitty. You open the auction. Bid 100–165 points in steps of five or pass for the rest of the auction. Each bid must exceed the last. If all four players pass, you take the contract at 100.
+
+The winning bidder picks up the kitty, buries four cards, selects trump and leads. Follow suit whenever possible. Aces are high. The highest trump wins the trick, or the highest card of the led suit when there is no trump. The winner leads next.
+
+Score five per trick, including the buried cards as a thirteenth trick belonging to the bidder's team. Each five adds five points and each ten or ace adds ten. This gives 165 points in all. If the bidder's team falls short, it scores the negative of its bid. Otherwise, each team keeps what it took. The higher score wins this single deal.

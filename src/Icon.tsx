@@ -1,4 +1,10 @@
 const paths = {
+  lobby: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+  history: 'M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2',
+  arrow: 'M4 12h16m-7-7 7 7-7 7',
+  back: 'M20 12H4m7-7-7 7 7 7',
+  robot: 'M6 7h12a3 3 0 0 1 3 3v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a3 3 0 0 1 3-3ZM12 7V3h-2M1 13v2m22-2v2M8 12v3m8-3v3',
+  ticket: 'M2 6h20v4a2 2 0 0 0 0 4v4H2v-4a2 2 0 0 0 0-4zm13 1v1m0 3v2m0 3v1',
   check: 'M4 12l5 5L20 6',
   crown: 'M3 6l5 5 4-8 4 8 5-5-2 11H5L3 6ZM6 21h12',
   cards: 'M10 4h11v16H10zM7 6 2 7l2 14 4-1m7.5-12 2.5 4-2.5 4-2.5-4z',
