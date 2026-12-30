@@ -60,6 +60,6 @@ test('ack recovery reconciles a leave that completed before its delayed acknowle
   await page.getByRole('button', { name: /^Leave room(?: |$)/ }).click();
   await delay.waitUntilDelayed();
 
-  await expect(page.getByRole('heading', { name: /^Hokm حکم$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Hokm$/ })).toBeVisible();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('hokm.credentials'))).toBeNull();
 });

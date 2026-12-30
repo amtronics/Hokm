@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { apply, bot, breakdown, legal, start, type Action, type State } from '../shared/pasur';
 import type { Card as PlayingCard } from '../shared/types';
-import { Card, cardName, persianCardName } from './Card';
+import { Card, cardName, cardRank, persianCardName } from './Card';
 import { Icon } from './Icon';
 import { Label, LabeledValue } from './Label';
+import { LanguageToggle, useLanguage } from './Language';
 import { shuffleDeck } from './shuffle';
 import './pasur.css';
 
@@ -27,13 +28,14 @@ export function PasurRules() {
 }
 
 const symbols = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' };
-const ranks: Record<number, string> = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
-const mark = (card: PlayingCard) => (ranks[card.rank] ?? String(card.rank)) + symbols[card.suit];
 
 function CardsText({ cards }: { cards: PlayingCard[] }) {
+  const { fa } = useLanguage();
   return (
     <span className="pasur-symbols">
-      <span aria-hidden="true" dir="ltr">{cards.map(mark).join(' ')}</span>
+      <span aria-hidden="true" dir="ltr">
+        {cards.map(card => <bdi key={card.id} dir="ltr">{cardRank(card.rank, fa)}{symbols[card.suit]}</bdi>)}
+      </span>
       <span className="sr-only">
         <Label text={cards.map(cardName).join(', ')} fa={cards.map(persianCardName).join('، ')} />
       </span>
@@ -80,6 +82,7 @@ function LastMove({ move, human }: { move: Move; human?: boolean }) {
 }
 
 function ScoreDetails({ state }: { state: State }) {
+  const { number } = useLanguage();
   const [you, bot] = state.captured.map((cards, seat) => breakdown(cards, state.surs[seat]));
   return (
     <table className="pasur-breakdown">
@@ -89,13 +92,13 @@ function ScoreDetails({ state }: { state: State }) {
         <th scope="col"><Label text="Bot" fa="ربات" /></th>
       </tr></thead>
       <tbody>
-        <tr><th scope="row"><Label text="Aces & jacks" fa="آس و سرباز" /></th><td>{you.acesAndJacks}</td><td>{bot.acesAndJacks}</td></tr>
-        <tr><th scope="row"><Label text="2♣" fa="دو گشنیز" /></th><td>{you.twoClubs}</td><td>{bot.twoClubs}</td></tr>
-        <tr><th scope="row"><Label text="10♦" fa="ده خشت" /></th><td>{you.tenDiamonds}</td><td>{bot.tenDiamonds}</td></tr>
-        <tr><th scope="row"><Label text="7+ clubs" fa="هفت گشنیز یا بیشتر" /></th><td>{you.majority}</td><td>{bot.majority}</td></tr>
-        <tr><th scope="row"><Label text="Surs" fa="سورها" /></th><td>{you.sweeps}</td><td>{bot.sweeps}</td></tr>
+        <tr><th scope="row"><Label text="Aces & jacks" fa="آس و سرباز" /></th><td>{number(you.acesAndJacks)}</td><td>{number(bot.acesAndJacks)}</td></tr>
+        <tr><th scope="row"><Label text="2♣" fa="دو گشنیز" /></th><td>{number(you.twoClubs)}</td><td>{number(bot.twoClubs)}</td></tr>
+        <tr><th scope="row"><Label text="10♦" fa="ده خشت" /></th><td>{number(you.tenDiamonds)}</td><td>{number(bot.tenDiamonds)}</td></tr>
+        <tr><th scope="row"><Label text="7+ clubs" fa="هفت گشنیز یا بیشتر" /></th><td>{number(you.majority)}</td><td>{number(bot.majority)}</td></tr>
+        <tr><th scope="row"><Label text="Surs" fa="سورها" /></th><td>{number(you.sweeps)}</td><td>{number(bot.sweeps)}</td></tr>
       </tbody>
-      <tfoot><tr><th scope="row"><Label text="Total" fa="مجموع" /></th><td>{state.scores[0]}</td><td>{state.scores[1]}</td></tr></tfoot>
+      <tfoot><tr><th scope="row"><Label text="Total" fa="مجموع" /></th><td>{number(state.scores[0])}</td><td>{number(state.scores[1])}</td></tr></tfoot>
     </table>
   );
 }
@@ -106,6 +109,7 @@ interface Props {
 }
 
 export function PasurTable({ onLeave, onFinish }: Props) {
+  const { language, fa, number, t } = useLanguage();
   const [deal, setDeal] = useState(freshDeal);
   const { state, yours, theirs } = deal;
   const [selected, setSelected] = useState('');
@@ -144,17 +148,19 @@ export function PasurTable({ onLeave, onFinish }: Props) {
   }
 
   return (
-    <main className="local-table pasur">
+    <main className="local-table pasur" lang={language} dir={fa ? 'rtl' : 'ltr'}>
       <header className="local-heading">
         <button type="button" className="secondary" onClick={onLeave}><Label text="Leave" fa="خروج" /></button>
         <h1><Label text="Pasur" fa="پاسور" /></h1>
+        <LanguageToggle className="secondary" />
         <button type="button" className="secondary" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
           <Icon name="book" /><Label text="Rules" fa="قوانین" />
         </button>
       </header>
       <dialog className="rules" ref={dialog} aria-labelledby={title}>
         <header>
-          <h2 id={title}><Label text="Pasur" fa="چهار برگ" /></h2>
+          <h2 id={title}><Label text="Pasur" fa="پاسور" /></h2>
+          <LanguageToggle className="secondary" />
           <button type="button" className="secondary" onClick={() => dialog.current?.close()}>
             <Icon name="close" /><span className="sr-only"><Label text="Close" /></span>
           </button>
@@ -178,16 +184,16 @@ export function PasurTable({ onLeave, onFinish }: Props) {
             {[0, 1].map(seat => (
               <div className="pasur-player" key={seat} data-active={seat === state.turn}>
                 <strong>{seat === 0 ? <Label text="You" fa="شما" /> : <Label text="Bot" fa="ربات" />}</strong>
-                <b>{state.scores[seat]}</b>
-                <small>{state.captured[seat].filter(card => card.suit === 'clubs').length} ♣&ensp;·&ensp;
+                <b>{number(state.scores[seat])}</b>
+                <small>{number(state.captured[seat].filter(card => card.suit === 'clubs').length)} ♣&ensp;·&ensp;
                   <LabeledValue text="Surs" fa="سور" value={state.surs[seat]} />
                 </small>
               </div>
             ))}
-            <div className="pasur-round"><Label text="Round" fa="دست" /><b>{6 - state.deck.length / 8} / 6</b></div>
+            <div className="pasur-round"><Label text="Round" fa="دست" /><b dir="ltr">{number(6 - state.deck.length / 8)} / {number(6)}</b></div>
           </div>
 
-          <section className="local-felt pasur-felt" aria-label="Table / زمین">
+          <section className="local-felt pasur-felt" aria-label={t('Table', 'زمین')}>
             <div className="pasur-backs" aria-hidden="true">{state.hands[1].map((_, i) => <span key={i} />)}</div>
             <div className="pasur-board">
               {state.table.map(card => (
@@ -205,7 +211,7 @@ export function PasurTable({ onLeave, onFinish }: Props) {
                 : <Label text="Play a card · Make 11 to capture" fa="یک کارت بازی کنید · برای برداشتن کارت، ۱۱ بسازید" />}
           </p>
 
-          <div className="local-hand" role="group" aria-label="Your hand / کارت‌های شما">
+          <div className="local-hand" role="group" aria-label={t('Your hand', 'کارت‌های شما')}>
             {state.hands[0].map(card => {
               const options = moves.filter(move => move.cardId === card.id);
               return (

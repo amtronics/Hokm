@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { type Club, type Game, START_CHIPS, WIN_CHIPS } from './club';
 import type { GameController } from './useGame';
 import { Icon } from './Icon';
+import { LanguageToggle, useLanguage } from './Language';
 import { HokmRules } from './HowToPlay';
 import { PasurRules } from './PasurTable';
 import { ShelemRules } from './ShelemTable';
@@ -18,9 +19,10 @@ const tables = {
 const games = Object.keys(tables) as Game[];
 
 function Brand() {
-  return <a href="#casino" className="darbar" lang="en" dir="ltr">
+  const { t } = useLanguage();
+  return <a href="#casino" className="darbar">
     <img src={darbar} alt="" width="45" height="49" />
-    Darbar
+    {t('Darbar', 'دربار')}
   </a>;
 }
 
@@ -45,16 +47,11 @@ interface Props {
 type Panel = 'history' | 'rules' | 'chips';
 
 export function Casino({ game, club, onPlay, onRoom }: Props) {
-  const [fa, setFa] = useState(() => {
-    try { return window.localStorage.getItem('darbar.lang') === 'fa'; } catch { return false; }
-  });
+  const { language, fa, t, number: amount } = useLanguage();
   const [panel, setPanel] = useState<Panel>('rules');
   const [guide, setGuide] = useState<Game>('hokm');
   const dialog = useRef<HTMLDialogElement>(null);
   const Rules = tables[guide].Rules;
-  const language = fa ? 'fa' : 'en';
-  const t = (english: string, persian: string) => fa ? persian : english;
-  const amount = (n: number) => n.toLocaleString(language);
   const labels = {
     history: t('My games', 'بازی‌های من'),
     rules: t('How to play', 'راهنمای بازی'),
@@ -66,11 +63,6 @@ export function Casino({ game, club, onPlay, onRoom }: Props) {
     setGuide(id);
     dialog.current?.showModal();
     if (dialog.current) dialog.current.scrollTop = 0;
-  }
-
-  function toggleLanguage() {
-    setFa(!fa);
-    try { localStorage.setItem('darbar.lang', fa ? 'en' : 'fa'); } catch { /* Session only. */ }
   }
 
   const offline = game.connection === 'disconnected' || !!game.tablesError;
@@ -92,9 +84,7 @@ export function Casino({ game, club, onPlay, onRoom }: Props) {
           <button className="balance" onClick={() => open('chips')} aria-haspopup="dialog">
             <Chips /><bdi>{amount(club.chips)}</bdi><span className="sr-only">{labels.chips}</span>
           </button>
-          <button className="language" onClick={toggleLanguage} lang={fa ? 'en' : 'fa'}>
-            <Icon name="globe" />{fa ? 'EN' : 'فارسی'}
-          </button>
+          <LanguageToggle />
         </div>
       </div>
     </header>
@@ -107,7 +97,7 @@ export function Casino({ game, club, onPlay, onRoom }: Props) {
           return <article className={`poster poster-${id}`} key={id}>
             <div className="poster-art"><img src={art} alt="" /></div>
             <div className="poster-content">
-              <h2><bdi lang="en">{en}</bdi><i /><bdi lang="fa" dir="rtl">{persian}</bdi></h2>
+              <h2>{t(en, persian)}</h2>
               <div className="game-meta">
                 <span><Icon name="people" />{amount(players)} {t('players', 'نفر')}</span>
                 <span>{id === 'hokm'
@@ -149,7 +139,7 @@ export function Casino({ game, club, onPlay, onRoom }: Props) {
             <bdi dir="ltr">{room.code}</bdi>
             <span><Icon name="people" /><bdi dir="ltr">{amount(room.occupiedSeats)} / {amount(4)}</bdi></span>
             <button onClick={() => onRoom('name', room.code)} disabled={game.connection !== 'connected'}>
-              {t('Join', 'ورود')}<span className="sr-only"> {room.code}</span><Icon name="arrow" />
+              {t('Join', 'ورود')}<span className="sr-only"> <bdi dir="ltr">{room.code}</bdi></span><Icon name="arrow" />
             </button>
           </div>)}
         {!offline && game.tables.length > 3 && <button onClick={() => onPlay('hokm')}>{t('Browse all rooms', 'مشاهدهٔ همهٔ اتاق‌ها')}</button>}
@@ -159,7 +149,8 @@ export function Casino({ game, club, onPlay, onRoom }: Props) {
     <dialog className="club-dialog" ref={dialog} aria-labelledby="club-dialog-title">
       <header>
         <h2 id="club-dialog-title">{labels[panel]}</h2>
-        <button aria-label={t('Close', 'بستن')} onClick={() => dialog.current?.close()}><Icon name="close" /></button>
+        <LanguageToggle />
+        <button type="button" aria-label={t('Close', 'بستن')} onClick={() => dialog.current?.close()}><Icon name="close" /></button>
       </header>
       {panel === 'rules' && <>
         <div className="guide-picker">
@@ -172,7 +163,7 @@ export function Casino({ game, club, onPlay, onRoom }: Props) {
           <div>{tables[game][language]}<small>{new Date(time).toLocaleDateString(language, {month: 'short', day: 'numeric'})}</small></div>
           <bdi dir="ltr">{amount(us)} – {amount(them)}</bdi>
           <span>{us > them ? t('Won', 'برد') : us < them ? t('Lost', 'باخت') : t('Draw', 'مساوی')}</span>
-          <strong>{us > them ? '+' + amount(WIN_CHIPS) : '–'}</strong>
+          <strong><bdi dir="ltr">{us > them ? '+' + amount(WIN_CHIPS) : '–'}</bdi></strong>
         </li>)}
       </ol> : <p>{t('Finish a game to see your score and chips here.', 'پس از پایان بازی، امتیاز و ژتون‌های خود را اینجا ببینید.')}</p>)}
       {panel === 'chips' && <>

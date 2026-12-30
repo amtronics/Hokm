@@ -6,6 +6,8 @@ import { type ReactNode, useId } from 'react';
 import { Label, Message, AccessibleLabel, LabeledValue, isolate } from './Label';
 import { TEAM_CLASSES, TEAM_NAMES, teamForSeat } from './teams';
 import { messages } from './messages';
+import { LanguageToggle } from './Language';
+import { useHokmLanguage } from './hokm-language';
 
 export interface LobbyProps {
   state: RoomView;
@@ -19,6 +21,7 @@ export interface LobbyProps {
 
 export function Lobby({ state, status, pending, onCommand, onLeave, onCopyCode, onCopyInviteLink }: LobbyProps) {
   const labelId = useId();
+  const { number, playerName } = useHokmLanguage();
   const self = state.players.find((player) => player.id === state.selfId);
   const isHost = state.hostId === state.selfId;
   const readyCount = state.players.filter((player) => player.connected && player.ready).length;
@@ -33,6 +36,7 @@ export function Lobby({ state, status, pending, onCommand, onLeave, onCopyCode, 
           <h1><LabeledValue text="Room" value={state.code} /></h1>
         </div>
         <div className="room-share-actions">
+          <LanguageToggle className="secondary" />
           <button type="button" className="secondary" onClick={onCopyCode}><Icon name="copy" /><Label text="Copy code" /></button>
           <button type="button" className="secondary" onClick={onCopyInviteLink}><Icon name="link" /><Label text="Copy invite link" /></button>
         </div>
@@ -53,11 +57,13 @@ export function Lobby({ state, status, pending, onCommand, onLeave, onCopyCode, 
           <div className="current-trick lobby-center">
             <strong aria-hidden="true"><Label text="HOKM" /></strong>
             <span className="ready-count" role="status">
-              <LabeledValue text="Ready" value={`${readyCount} / ${state.players.length}`} />
+              <LabeledValue text="Ready" value={`${number(readyCount)} / ${number(state.players.length)}`} />
             </span>
           </div>
           {([0, 1, 2, 3] as Seat[]).map((seat) => {
             const player = state.players.find((candidate) => candidate.seat === seat);
+            const name = player ? playerName(player) : '';
+            const seatNumber = number(seat + 1);
             const isSelf = player?.id === state.selfId;
             const team = teamForSeat(seat);
             const isPartner = !isSelf && team === teamForSeat(state.selfSeat);
@@ -71,10 +77,14 @@ export function Lobby({ state, status, pending, onCommand, onLeave, onCopyCode, 
                 onClick={() => onCommand({ type: 'seat', seat })}
                 aria-labelledby={`${labelId}-seat-${seat}`}
               >
-                <AccessibleLabel id={`${labelId}-seat-${seat}`} en={isSelf ? `Seat ${seat + 1}, ${isolate(player.name)}, your seat` : player ? `Swap seats with ${isolate(player.name)}` : `Move to empty seat ${seat + 1}`} fa={isSelf ? `صندلی ${seat + 1}، ${isolate(player.name)}، صندلی شما` : player ? `جابه‌جایی صندلی با ${isolate(player.name)}` : `رفتن به صندلی خالی ${seat + 1}`} />
-                <span className="sr-only"><Label text={`${TEAM_NAMES[team]} team, seat ${seat + 1}`} fa={`تیم ${messages[TEAM_NAMES[team]]}، صندلی ${seat + 1}`} /></span>
-                <span className="player-avatar" aria-hidden="true">{player ? player.name.slice(0, 1).toUpperCase() : seat + 1}</span>
-                {player && <strong><bdi dir="auto">{player.name}</bdi>{isSelf && <> <Label text="(you)" fa="(شما)" /></>}</strong>}
+                <AccessibleLabel
+                  id={`${labelId}-seat-${seat}`}
+                  en={isSelf ? `Seat ${seatNumber}, ${isolate(name)}, your seat` : player ? `Swap seats with ${isolate(name)}` : `Move to empty seat ${seatNumber}`}
+                  fa={isSelf ? `صندلی ${seatNumber}، ${isolate(name)}، صندلی شما` : player ? `جابه‌جایی صندلی با ${isolate(name)}` : `رفتن به صندلی خالی ${seatNumber}`}
+                />
+                <span className="sr-only"><Label text={`${TEAM_NAMES[team]} team, seat ${seatNumber}`} fa={`تیم ${messages[TEAM_NAMES[team]]}، صندلی ${seatNumber}`} /></span>
+                <span className="player-avatar" aria-hidden="true">{player ? name.slice(0, 1).toUpperCase() : seatNumber}</span>
+                {player && <strong><bdi dir="auto">{name}</bdi>{isSelf && <> <Label text="(you)" fa="(شما)" /></>}</strong>}
                 {isPartner && <span className="player-team"><Label text="Partner" /></span>}
                 <span className="player-tag">
                   {player?.connected && player.ready && <Icon name="check" />}

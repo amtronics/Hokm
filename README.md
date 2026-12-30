@@ -1,6 +1,6 @@
 # Darbar · Persian Card Club
 
-Choose one of three free Persian card games on a phone or desktop. The lobby switches between English and Persian with **فارسی** or **EN**. The book beside each Play button opens that game's rules.
+Choose one of three free Persian card games on a phone or desktop. Select **فارسی** to switch to Persian or **EN** to switch to English in the lobby or at any table. The book beside each Play button opens that game's rules.
 
 | Table | Players | What to do |
 | --- | --- | --- |
@@ -35,16 +35,20 @@ Create a room with a nickname and share its six-character code. Nicknames are tr
 
 Hakem chooses trump using their first five cards. Legal cards are enabled on your turn; tap/click one to play, or Tab to it and press Enter/Space. The host advances completed hands and returns a completed match to the lobby with Play again. See [the full rules](docs/rules.md).
 
+## Language and accessibility
+The lobby, Hokm, Pasur and Shelem share one language setting. Switching languages updates the current screen, rules, scores, feedback and accessible names without restarting a deal. The browser saves your choice under `darbar.lang` and uses it when you open a room link directly. The default is English. If browser storage is unavailable, your choice lasts until you reload.
+
+Persian uses right-to-left text, Persian digits and Persian initials on face cards and aces. Card suits and seat positions stay the same. Player nicknames retain their original spelling, and room codes remain left-to-right. Known server messages are translated for Persian readers. An unfamiliar server error gets a generic Persian message, and switching to English reveals the original details.
+
 ## Hokm interface
-The home screen, public-table list, lobby and game use English and Persian together. Short labels sit side by side where space allows. Longer instructions show Persian beneath English. Persian text is marked `lang="fa"` and isolated right-to-left. Player names use automatic direction, and room codes remain left-to-right. Shared wording lives in `src/messages.ts`, rendered through `Label`. Known connection and server messages are translated by `Message`, while unexpected server details remain visible unchanged. Accessible card and action labels include both languages.
 
 Open **How to play** on the home screen for a quick guide to partnerships, trump and scoring. Close it with Escape or the close button to resume entering your details. Pressing Enter in the name field creates a room with the selected visibility when the code is empty. With a code present, Enter joins that room once the code is valid. A valid invite or a public table selected before entering a name prompts you for a nickname. Use the **Public tables** link beside the guide to see how many tables are waiting and jump directly to the list. A check mark shows the selected room visibility. When the code has the required format, **Join room** becomes the primary action. The server checks whether the room exists when you join. The public list uses four indicators alongside the occupied-seat count.
 
 The lobby shows how many seated players are connected and ready. A check mark identifies each ready seat. The host can start when all seated humans are ready and connected, filling any remaining seats with bots.
 
-Persian terminology distinguishes a **trick** (دور, the four cards played in one turn around the table) from a **hand** (دست, one deal), and **points** (امتیاز, match scoring). Buttons, status badges and longer instructions share wrapping bilingual styles so they remain readable on narrow screens.
+Persian terminology distinguishes a **trick** (دور, the four cards played in one turn around the table) from a **hand** (دست, one deal), and **points** (امتیاز, match scoring).
 
-You sit at the bottom of the table, your partner sits opposite, and play moves anticlockwise through the opponent on your right. Played cards occupy the matching positions in the centre. Player badges identify the Hakem, bots and disconnected players; every player box repeats that team's current trick count in English and Persian. Team labels identify your side of the scoreboard.
+You sit at the bottom of the table, your partner sits opposite, and play moves anticlockwise through the opponent on your right. Played cards occupy the matching positions in the centre. Player badges identify the Hakem, bots and disconnected players. Every player box repeats that team's current trick count. Team labels identify your side of the scoreboard.
 
 Your hand is automatically grouped by Clubs, Diamonds, Spades, then Hearts, with each suit ordered from Ace down to 2, regardless of trump. Green borders mark playable cards. A gold ring marks the active player, and a crown identifies the Hakem. On your turn, the hand shows which suit to follow or indicates that any card is legal. On phones the score and trump stay side by side, and the compact cards stack rank and suit. At 360 CSS pixels wide a full hand fits in two rows with separate touch targets of at least 44 × 44 CSS pixels. When a playable card has focus, use Left or Right to move between legal cards, Home or End to reach the first or last, and Enter or Space to play.
 
@@ -53,7 +57,7 @@ During a trick, the table marks the winning card so far and explains whether it 
 The server enforces a 600ms pause after each ordinary card before the next player can act. After the fourth card, all four cards remain in the centre for a 1.2-second trick reveal before the winner can lead or hand and match controls appear.
 
 ## Hokm connection behavior
-The server assigns each browser profile a random, signed `HttpOnly`, `SameSite=Strict` cookie and permits it to hold only one active or reconnectable player session. Reloading within two minutes restores the seat and private hand associated with the browser cookie. If the tab has saved credentials but the server no longer has a seat for this browser, the tab clears those credentials, shows **Session expired. Please join again.** in English and Persian, and resumes listing public tables. Opening another tab automatically restores that browser profile's existing seat and disables the old connection instead of creating another player. Cookies are required to play; separate profiles, private contexts and devices receive separate identities.
+The server assigns each browser profile a random, signed `HttpOnly`, `SameSite=Strict` cookie and permits it to hold only one active or reconnectable player session. Reloading within two minutes restores the seat and private hand associated with the browser cookie. If the tab has saved credentials but the server no longer has a seat for this browser, the tab clears those credentials, displays a session expiry message in your selected language and resumes listing public tables. Opening another tab automatically restores that browser profile's existing seat and disables the old connection instead of creating another player. Cookies are required to play. Separate profiles, private contexts and devices receive separate identities.
 
 When someone disconnects during a match, play pauses for 120 seconds after the server detects the disconnect. Returning before their deadline restores the same private seat and hand. At the deadline their credentials expire, and the server replaces them with a bot on its next one-second cleanup sweep. An explicit Leave replaces them immediately. The bot inherits the same seat, team and remaining cards; trump, turn, trick history and scores stay intact. The table identifies whom the bot replaced.
 
@@ -115,6 +119,7 @@ HOKM_IMAGE=ghcr.io/amtronics/hokm:<full-commit-sha> /opt/hokm/deploy.sh
 The same command performs a rollback when given the last known-good commit SHA. Confirm the result with `curl --fail https://hokm.amintronics.uk/health`.
 
 ## Structure
+- src/Language.tsx owns the language preference and number formatting. src/Label.tsx and src/messages.ts supply localized labels and feedback.
 - src/Casino.tsx and src/club.ts handle table selection, guides, chip rewards and browser history. Illustrations are bundled in src/art/.
 - shared/pasur.ts and shared/shelem.ts implement the local rules and bot choices. Each table shuffles via src/shuffle.ts and schedules its next bot turn in React.
 - shared/rules.ts: pure game state transitions, separate from transport and UI.

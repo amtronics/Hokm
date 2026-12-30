@@ -5,6 +5,7 @@ import { SUITS, type Seat, type Suit } from '../shared/types';
 import { Card } from './Card';
 import { Icon } from './Icon';
 import { Label } from './Label';
+import { LanguageToggle, useLanguage } from './Language';
 import { messages } from './messages';
 import { shuffleDeck } from './shuffle';
 import './shelem.css';
@@ -47,6 +48,7 @@ function ShelemGuide({ onPause }: { onPause: (paused: boolean) => void }) {
       <dialog className="rules" ref={dialog} aria-labelledby={title} onClose={() => onPause(false)}>
         <header>
           <h2 id={title}><Label text="Shelem rules" fa="قوانین شلم" /></h2>
+          <LanguageToggle className="secondary" />
           <button type="button" className="secondary" onClick={() => dialog.current?.close()}>
             <Icon name="close" /><span className="sr-only"><Label text="Close" /></span>
           </button>
@@ -58,6 +60,7 @@ function ShelemGuide({ onPause }: { onPause: (paused: boolean) => void }) {
 }
 
 function BidControls({ min, onMove }: { min: number; onMove: (move: Action) => void }) {
+  const { number } = useLanguage();
   const [value, setValue] = useState(min);
   return (
     <div className="local-actions sl-auction">
@@ -65,7 +68,7 @@ function BidControls({ min, onMove }: { min: number; onMove: (move: Action) => v
         <span aria-hidden="true">−</span><span className="sr-only"><Label text="Lower by 5" fa="۵ تا کمتر" /></span>
       </button>
       <button type="button" onClick={() => onMove({ type: 'bid', amount: value })}>
-        <Label text={`Bid ${value}`} fa={`خواندن ${value}`} />
+        <Label text={`Bid ${value}`} fa={`خواندن ${number(value)}`} />
       </button>
       <button type="button" className="secondary sl-step" disabled={value >= 165} onClick={() => setValue(value + 5)}>
         <span aria-hidden="true">+</span><span className="sr-only"><Label text="Raise by 5" fa="۵ تا بیشتر" /></span>
@@ -82,21 +85,23 @@ function SuitName({ suit }: { suit: Suit }) {
 }
 
 function Score({ game }: { game: State }) {
+  const { number } = useLanguage();
   const totals = game.phase === 'done' ? game.scores : game.points;
   return (
     <section className="local-score sl-score">
-      <span><Label text="Your team" /> <strong>{totals[0]}</strong></span>
+      <span><Label text="Your team" /> <strong dir="ltr">{number(totals[0])}</strong></span>
       <span>
         {game.phase === 'bid' ? <Label text="High bid" fa="بالاترین پیشنهاد" /> : <Label text="Contract" fa="تعهد" />}
-        <strong>{game.bid || '—'}</strong>
+        <strong>{game.bid ? number(game.bid) : '—'}</strong>
         {game.trump && <span className="sl-trump"><SuitName suit={game.trump} /></span>}
       </span>
-      <span><Label text="Opponents" /> <strong>{totals[1]}</strong></span>
+      <span><Label text="Opponents" /> <strong dir="ltr">{number(totals[1])}</strong></span>
     </section>
   );
 }
 
 function Felt({ game, reveal }: { game: State; reveal: boolean }) {
+  const { number } = useLanguage();
   const plays = reveal || game.phase === 'done' ? game.lastTrick!.plays : game.trick;
   const leading = winningPlay(plays, game.trump);
   return (
@@ -119,7 +124,7 @@ function Felt({ game, reveal }: { game: State; reveal: boolean }) {
         )) : game.phase === 'play' ? (
           <div className="sl-round">
             <Label text="Trick" fa="دور" />
-            <strong>{game.tricks[0] + game.tricks[1] + 1} / 12</strong>
+            <strong dir="ltr">{number(game.tricks[0] + game.tricks[1] + 1)} / {number(12)}</strong>
           </div>
         ) : (
           <div className="sl-kitty">
@@ -136,9 +141,10 @@ function Felt({ game, reveal }: { game: State; reveal: boolean }) {
 }
 
 function Guidance({ game, reveal }: { game: State; reveal: boolean }) {
+  const { number } = useLanguage();
   if (reveal) {
     const { winner, points } = game.lastTrick!;
-    return <Label text={`${names[winner]} +${points} points`} fa={`${persianNames[winner]}، ${points} امتیاز`} />;
+    return <Label text={`${names[winner]} +${points} points`} fa={`${persianNames[winner]}، ${number(points)} امتیاز`} />;
   }
   if (game.turn !== 0) {
     const moves = {
@@ -174,6 +180,7 @@ function navigateCards(event: KeyboardEvent<HTMLDivElement>) {
 }
 
 function Results({ game, onReplay }: { game: State; onReplay: () => void }) {
+  const { number } = useLanguage();
   const won = game.scores[0] > game.scores[1];
   const points = game.points[game.declarer! % 2];
   return (
@@ -181,7 +188,7 @@ function Results({ game, onReplay }: { game: State; onReplay: () => void }) {
       <h2>{won ? <Label text="Your team won" fa="تیم شما برد" /> : <Label text="Opponents won" fa="حریفان بردند" />}</h2>
       <p>
         <Label text={`${names[game.declarer!]} · ${points} of ${game.bid} · Contract ${points >= game.bid ? 'made' : 'missed'}`}
-          fa={`${persianNames[game.declarer!]}، ${points} از ${game.bid}، ${points >= game.bid ? 'تعهد انجام شد' : 'تعهد انجام نشد'}`} />
+          fa={`${persianNames[game.declarer!]}، ${number(points)} از ${number(game.bid)}، ${points >= game.bid ? 'تعهد انجام شد' : 'تعهد انجام نشد'}`} />
       </p>
       <button type="button" onClick={onReplay}><Icon name="refresh" /><Label text="Play again" /></button>
     </section>
@@ -194,6 +201,7 @@ interface Props {
 }
 
 export function ShelemTable({ onLeave, onFinish }: Props) {
+  const { language, fa, number, t } = useLanguage();
   const [game, setGame] = useState(() => start(shuffleDeck()));
   const [selected, setSelected] = useState<string[]>([]);
   const [paused, setPaused] = useState(false);
@@ -240,10 +248,11 @@ export function ShelemTable({ onLeave, onFinish }: Props) {
   }
 
   return (
-    <main className="local-table sl-table">
+    <main className="local-table sl-table" lang={language} dir={fa ? 'rtl' : 'ltr'}>
       <header className="local-heading">
         <button type="button" className="secondary" onClick={onLeave}><Label text="Lobby" fa="لابی" /></button>
         <h1><Label text="Shelem" fa="شلم" /></h1>
+        <LanguageToggle className="secondary" />
         <ShelemGuide onPause={setPaused} />
       </header>
       <Score game={game} />
@@ -262,12 +271,12 @@ export function ShelemTable({ onLeave, onFinish }: Props) {
           {active && game.phase === 'bury' && (
             <div className="local-actions sl-bury">
               <button type="button" disabled={selected.length !== 4} onClick={bury}>
-                <Label text="Bury" fa="کنار گذاشتن" /> {selected.length} / 4
+                <Label text="Bury" fa="کنار گذاشتن" /> <bdi dir="ltr">{number(selected.length)} / {number(4)}</bdi>
               </button>
-              {selected.length === 4 && <strong>+{pilePoints(hand.filter(card => selected.includes(card.id)))} <Label text="points" /></strong>}
+              {selected.length === 4 && <strong><bdi dir="ltr">+{number(pilePoints(hand.filter(card => selected.includes(card.id))))}</bdi> <Label text="points" /></strong>}
             </div>
           )}
-          <div className="local-hand sl-hand" onKeyDown={navigateCards} role="group" aria-label="Your hand · کارت‌های شما">
+          <div className="local-hand sl-hand" onKeyDown={navigateCards} role="group" aria-label={t('Your hand', 'کارت‌های شما')}>
             {hand.map(card => {
               if (!active || game.phase !== 'bury') return (
                 <Card key={card.id} card={card} disabled={!playable.has(card.id)} onPlay={cardId => move({ type: 'play', cardId })} />

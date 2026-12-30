@@ -5,6 +5,7 @@ import { Label, AccessibleLabel, isolate } from './Label';
 import { messages } from './messages';
 import { Icon } from './Icon';
 import { TEAM_CLASSES, TEAM_NAMES, teamForSeat } from './teams';
+import { useHokmLanguage } from './hokm-language';
 
 interface PlayerSeatProps {
   player: PlayerView;
@@ -16,6 +17,9 @@ interface PlayerSeatProps {
 
 export function PlayerSeat({ player, selfSeat, hakem, isTurn, teamTricks }: PlayerSeatProps) {
   const labelId = useId();
+  const { number, playerName } = useHokmLanguage();
+  const name = playerName(player);
+  const count = number(teamTricks);
   const isSelf = player.seat === selfSeat;
   const partner = !isSelf && player.seat % 2 === selfSeat % 2;
   const team = teamForSeat(player.seat);
@@ -23,12 +27,12 @@ export function PlayerSeat({ player, selfSeat, hakem, isTurn, teamTricks }: Play
   return (
     <div className={`player player--${tablePosition(player.seat, selfSeat)} ${TEAM_CLASSES[team]}${isTurn ? ' player--turn' : ''}`} data-seat={player.seat}>
       <span className="sr-only"><Label text={`${TEAM_NAMES[team]} team`} fa={`تیم ${messages[TEAM_NAMES[team]]}`} /></span>
-      <span className="player-avatar" aria-hidden="true">{player.name.slice(0, 1).toUpperCase()}</span>
-      <strong><bdi dir="auto">{player.name}</bdi> {player.kind === 'bot' ? <Label text="(bot)" fa="(ربات)" /> : isSelf ? <Label text="(you)" fa="(شما)" /> : null}</strong>
+      <span className="player-avatar" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>
+      <strong><bdi dir="auto">{name}</bdi> {player.kind === 'bot' ? <Label text="(bot)" fa="(ربات)" /> : isSelf ? <Label text="(you)" fa="(شما)" /> : null}</strong>
       {partner && <span className="player-team"><Label text="Partner" /></span>}
       <span className="player-tricks" aria-labelledby={labelId}>
-        <AccessibleLabel id={labelId} en={`${TEAM_NAMES[team]} team, ${teamTricks} ${trickLabel}`} fa={`تیم ${messages[TEAM_NAMES[team]]}، ${teamTricks} دور`} />
-        <strong>{teamTricks}</strong> <Label text="Tricks" />
+        <AccessibleLabel id={labelId} en={`${TEAM_NAMES[team]} team, ${count} ${trickLabel}`} fa={`تیم ${messages[TEAM_NAMES[team]]}، ${count} دور`} />
+        <strong>{count}</strong> <Label text="Tricks" />
       </span>
       {player.kind === 'bot' && player.replacedPlayerName !== undefined && <span className="player-tag"><Label text={`Replaced ${isolate(player.replacedPlayerName)}`} fa={`جایگزین ${isolate(player.replacedPlayerName)}`} /></span>}
       {player.seat === hakem && <span className="player-tag player-tag--hakem"><Icon name="crown" /><Label text="Hakem" /></span>}

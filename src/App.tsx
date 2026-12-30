@@ -9,7 +9,8 @@ import { Table } from './Table';
 import { useGame } from './useGame';
 import { HowToPlay } from './HowToPlay';
 import { Icon } from './Icon';
-import { Label, Message, isolate } from './Label';
+import { Label, Message } from './Label';
+import { LanguageProvider, LanguageToggle, useLanguage } from './Language';
 import type { RoomVisibility } from '../shared/types';
 
 export function inviteCodeFromSearch(search: string): string {
@@ -17,7 +18,16 @@ export function inviteCodeFromSearch(search: string): string {
   return /^[A-Z2-9]{6}$/.test(code) ? code : '';
 }
 
-export function App({ initialGame }: { initialGame?: 'hokm' }) {
+export function App({ initialGame, initialLanguage }: { initialGame?: 'hokm'; initialLanguage?: 'en' | 'fa' }) {
+  return (
+    <LanguageProvider initialLanguage={initialLanguage}>
+      <GameRoutes initialGame={initialGame} />
+    </LanguageProvider>
+  );
+}
+
+function GameRoutes({ initialGame }: { initialGame?: 'hokm' }) {
+  const { t, number } = useLanguage();
   const game = useGame();
   const { club, finish } = useClub(game.state);
   const [name, setName] = useState('');
@@ -81,6 +91,7 @@ export function App({ initialGame }: { initialGame?: 'hokm' }) {
   if (game.connection === 'replaced') {
     return (
       <main className="shell shell--home">
+        <LanguageToggle className="secondary" />
         <h1><Label text="Seat opened elsewhere" /></h1>
         <p><Label text="This room seat is active in another tab." /></p>
         <button type="button" onClick={game.returnHome}><Label text="Return home" /></button>
@@ -131,6 +142,7 @@ export function App({ initialGame }: { initialGame?: 'hokm' }) {
         <p className="subtitle"><Label text="The classic Persian card game" /></p>
         <p className="sr-only"><Label text="Browse public tables, create a room, or join friends with a code or invite link." /></p>
         <div className="home-links">
+          <LanguageToggle className="secondary how-to" />
           <button type="button" className="secondary how-to back-to-club" disabled={game.pending} onClick={returnToLobby}>
             <Icon name="back" /><Label text="Back to lobby" fa="بازگشت به سالن" />
           </button>
@@ -139,7 +151,7 @@ export function App({ initialGame }: { initialGame?: 'hokm' }) {
             <Icon name="people" />
             <Label text="Public tables" fa="میزهای عمومی" />
             {!game.tablesLoading && !game.tablesError && (
-              <span className="table-count">{game.tables.length}</span>
+              <span className="table-count">{number(game.tables.length)}</span>
             )}
           </a>
         </div>
@@ -153,7 +165,7 @@ export function App({ initialGame }: { initialGame?: 'hokm' }) {
         <label><Label text="Your name" /><span className="name-field"><Icon name="user" /><input
             form={code ? 'join-room' : 'create-room'}
             aria-describedby={validCode && !name.trim() ? 'name-hint' : undefined}
-            placeholder="Nickname  /  نام مستعار"
+            placeholder={t('Nickname', 'نام مستعار')}
             ref={nameInputRef}
             name="name"
             dir="auto"
@@ -202,7 +214,7 @@ export function App({ initialGame }: { initialGame?: 'hokm' }) {
           <p id="room-code-hint" className={invalidCode ? 'hint code-hint code-hint--error' : 'hint code-hint'} aria-live="polite">
             {validCode && name.trim()
               ? <Label text="Select Join room to use this code." fa="برای استفاده از این کد، «ورود به اتاق» را بزنید." />
-              : <Label text="Use 6 English letters (A–Z) or digits (2–9)." fa={`۶ نویسه از حروف انگلیسی (${isolate('A–Z')}) یا ارقام (${isolate('2–9')}) وارد کنید.`} />}
+              : <Label text="Use 6 English letters (A–Z) or digits (2–9)." fa="با صفحه‌کلید انگلیسی، کد ۶ نویسه‌ای را با حروف انگلیسی یا ارقام ۲ تا ۹ وارد کنید." />}
           </p>
           <button type="submit" className={validCode ? undefined : 'secondary'} disabled={game.pending || !name.trim() || !validCode || game.connection !== 'connected'}><Icon name="enter" /><Label text="Join room" /></button>
         </form>

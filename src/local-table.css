@@ -23,9 +23,14 @@ body:has(.local-table) {
   border-bottom: 1px solid #edc47450;
   padding-bottom: 1rem;
 }
-.local-heading h1 { font-size: clamp(1.9rem, 3vw, 2.7rem); }
-.local-heading .persian { color: var(--gold); }
-.local-heading button.secondary { color: var(--paper); border-color: #ecc6796e; }
+.local-heading h1 { margin-inline: auto; font-size: clamp(1.9rem, 3vw, 2.7rem); }
+.local-heading > h1 .persian { color: var(--gold); }
+.local-heading > button.secondary { color: var(--paper); border-color: #ecc6796e; }
+.local-table .rules h2 { margin-inline-end: auto; }
+.local-table .rules button { flex: none; }
+.local-table .rules [data-language-toggle] { width: auto; padding-inline: .5rem; }
+.local-table .rules ol { padding-inline: 1.4rem 0; }
+.local-table:lang(fa) .rules ol { list-style-type: persian; }
 .local-score {
   gap: .55rem 1.6rem;
   font-size: .96rem;
@@ -41,7 +46,8 @@ body:has(.local-table) {
   padding: 1.3rem;
 }
 .local-status { color: var(--gold); text-align: center; font-weight: 550; }
-.local-hand { gap: clamp(6px, .8vw, 10px); }
+/* Keep hands in play order when the surrounding text switches direction. */
+.local-hand { gap: clamp(6px, .8vw, 10px); direction: ltr; }
 .local-table .card { width: clamp(44px, 6.2vw, 72px); height: clamp(64px, 9vw, 104px); }
 .local-table button.card:disabled { opacity: .72; }
 .local-table button.card:focus-visible { outline-color: #efc570; outline-offset: 2px; }
@@ -85,14 +91,14 @@ body:has(.local-table) {
   .local-table .card-suit { font-size: 1.4rem; }
   .local-score { gap: .4rem .8rem; font-size: .85rem; }
   .local-heading { gap: .6rem; padding-bottom: .8rem; }
-  .local-heading button { font-size: .85rem; padding: .4rem .65rem; }
+  .local-heading > button { font-size: .85rem; padding: .4rem .65rem; }
   .local-actions { gap: .6rem; }
 }
 @media (max-width: 620px) {
   .local-table { gap: .6rem; padding-block: .65rem; }
   .local-heading h1 { order: -1; width: 100%; font-size: 1.65rem; }
-  .local-heading button { flex: 1; font-size: .8rem; }
-  .local-heading button .bilingual { flex-direction: column; gap: 0; }
+  .local-heading > button { flex: 1; font-size: .8rem; }
+  .local-heading > button .bilingual { flex-direction: column; gap: 0; }
   .local-felt { padding: .9rem .65rem; border-radius: 18px; }
   .local-status, .local-actions { font-size: .875rem; }
   .local-hand { gap: 6px; }

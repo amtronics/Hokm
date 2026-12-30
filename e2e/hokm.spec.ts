@@ -1,10 +1,12 @@
 import { test, expect, type Browser, type Page, type BrowserContext, type TestInfo } from '@playwright/test';
 import { openHokm } from '../tests/open-hokm';
+import type { AddressInfo } from 'node:net';
+import { createHokmServer } from '../server/index';
 
-async function table(browser:Browser,testInfo:TestInfo) {
+async function table(browser:Browser,testInfo:TestInfo,baseURL='http://localhost:5173') {
  const contexts:BrowserContext[]=[];const pages:Page[]=[];const errors:string[]=[];
  for(let i=0;i<4;i++){
-  const context=await browser.newContext({...testInfo.project.use,baseURL:'http://localhost:5173'});
+  const context=await browser.newContext({...testInfo.project.use,baseURL});
   contexts.push(context);const page=await context.newPage();pages.push(page);
   page.on('pageerror',error=>errors.push(error.message));
   await openHokm(page);await page.getByRole('textbox',{name: /^Your name(?: |$)/}).fill('Player '+(i+1));
@@ -15,7 +17,7 @@ async function table(browser:Browser,testInfo:TestInfo) {
    await page.getByRole('textbox',{name: /^Room code(?: |$)/}).fill(code);
    await page.getByRole('button',{name: /^Join room(?: |$)/}).click();
   }
-  await expect(page.getByRole('heading', { name: /Choose a seat.*انتخاب صندلی/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Choose a seat$/ })).toBeVisible();
   await expect(page.locator('.felt-table.lobby-table')).toBeVisible();
   await expect(page.locator('.lobby-seat .player-avatar')).toHaveCount(4);
   await expect(page.locator('.lobby-seat .player-team')).toBeVisible();
@@ -120,7 +122,11 @@ test('four players can swap partners, deal private hands, reload and play a tric
    if(i===0)expect(await turnOwner(pages)).toBe(-1);
    if(i===1){
     await expect(phone.locator('.current-trick [data-winning="true"]')).toHaveCount(1);
+    await expect(phone.locator('.trick-leader [lang="en"]')).toBeVisible();
+    await phone.getByRole('button', { name: 'فارسی', exact: true }).click();
     await expect(phone.locator('.trick-leader [lang="fa"]')).toBeVisible();
+    await expect(phone.locator('.trick-leader [lang="en"]')).toHaveCount(0);
+    await phone.getByRole('button', { name: 'EN', exact: true }).click();
    }
   }
   await expect(pages[0].getByText('Resolving trick…',{exact:true})).toBeVisible();
@@ -140,25 +146,49 @@ test('four players can swap partners, deal private hands, reload and play a tric
 test('four human browser sessions finish an entire match and return to the lobby for a rematch',async({browser},testInfo)=>{
  test.skip(testInfo.project.name!=='desktop-chromium','Full match once; browser compatibility uses the shared four-player flow.');
  test.setTimeout(300000);
- const {contexts,pages,errors}=await table(browser,testInfo);
+ // The smoke test above checks normal pacing. Keep the complete match on a separate, faster server.
+ const app=createHokmServer({cardPauseMs:25,trickPauseMs:60});
+ let contexts:BrowserContext[]=[];
  try{
+  await new Promise<void>(resolve=>app.server.listen(0,'127.0.0.1',resolve));
+  const url='http://127.0.0.1:'+(app.server.address() as AddressInfo).port;
+  const match=await table(browser,testInfo,url);
+  contexts=match.contexts;
+  const {pages,errors}=match;
   await readyAndStart(pages);
-  let steps=0;
   const host=pages[0];
-  while(!(await host.getByRole('heading',{name:/wins the match/}).count()) && steps++<800){
-   const next=host.getByRole('button',{name:/^Next hand/});
+  const winner=host.getByRole('heading',{name:/wins the match/});
+  const next=host.getByRole('button',{name:/^Next hand/});
+  const moves=pages.map(page=>page.locator('button.trump-choice.suit--hearts:enabled, button[data-card-id]:enabled').first());
+  let steps=0;
+  while(steps++<800){
+   // Resolving the fourth card can enable the next play, end the hand or end the match.
+   await expect.poll(async()=>{
+    const actions=await Promise.all([winner.isVisible(),next.isVisible(),...moves.map(move=>move.isVisible())]);
+    return actions.some(Boolean);
+   },{intervals:[25,50,100]}).toBe(true);
+   if(await winner.isVisible())break;
    if(await next.isVisible()){await next.click();await expect(next).toHaveCount(0);continue;}
-   const owner=await trumpOwner(pages);
-   if(owner>=0){await pages[owner].bringToFront();await pages[owner].getByRole('button',{name: /^Choose hearts as trump(?: |$)/}).click();continue;}
+   const owner=(await Promise.all(pages.map(page=>page.locator('button.trump-choice.suit--hearts:enabled').isVisible()))).indexOf(true);
+   if(owner>=0){
+    const trump=pages[owner].getByRole('button',{name: /^Choose hearts as trump(?: |$)/});
+    await pages[owner].bringToFront();
+    await trump.click();
+    await expect(trump).toHaveCount(0);
+    continue;
+   }
    await playOne(pages);
   }
   expect(steps).toBeLessThan(800);
-  await expect(host.getByRole('heading',{name:/wins the match/})).toBeVisible();
+  await expect(winner).toBeVisible();
   await host.getByRole('button',{name:/^Play again/}).click();
   for(const page of pages){ await page.bringToFront();
    await expect(page.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
    await expect(page.getByRole('button',{name: /^Ready(?: |$)/})).toBeEnabled();
   }
   expect(errors).toEqual([]);
- }finally{await Promise.all(contexts.map(c=>c.close()));}
+ }finally{
+  await Promise.all(contexts.map(c=>c.close()));
+  await app.close();
+ }
 });

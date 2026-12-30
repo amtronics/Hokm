@@ -1,6 +1,7 @@
-import { useId, useRef } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import { Label } from './Label';
+import { LanguageToggle } from './Language';
 
 const rules = [
   'Sit opposite your partner. Each team needs seven tricks to win a hand.',
@@ -16,15 +17,23 @@ export function HokmRules() {
 
 export function HowToPlay() {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
   const title = useId();
+
+  function showRules() {
+    dialog.current?.showModal();
+    setOpen(true);
+  }
+
   return (
     <>
-      <button className="secondary how-to" type="button" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
+      <button className="secondary how-to" type="button" aria-haspopup="dialog" onClick={showRules}>
         <Icon name="book" /><Label text="How to play" />
       </button>
-      <dialog className="rules" ref={dialog} aria-labelledby={title}>
+      <dialog className="rules" ref={dialog} aria-labelledby={title} onClose={() => setOpen(false)}>
         <header>
           <h2 id={title}><Label text="How to play" /></h2>
+          {open && <LanguageToggle />}
           <button type="button" className="secondary" onClick={() => dialog.current?.close()}>
             <Icon name="close" /><span className="sr-only"><Label text="Close" /></span>
           </button>
