@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chooseBotAction } from '../server/bots';
 import { chooseBotAction as baseline } from './baseline';
+import { chooseBotAction as previous } from './previous';
 import { chooseTrump,createDeck,legalCards,newGame,playCard } from '../shared/rules';
 import type { BotView,GameState,Seat,Team } from '../shared/types';
 
@@ -15,7 +16,9 @@ function random(seed:number) {
  let value=seed>>>0;
  return ()=>{value=(Math.imul(value,1664525)+1013904223)>>>0;return value/4294967296;};
 }
-export function runBenchmark({pairs,seed,policy=chooseBotAction}:{pairs:number;seed:number;policy?:Policy}) {
+export function runBenchmark({
+ pairs, seed, policy = chooseBotAction, opponent = baseline,
+}: { pairs: number; seed: number; policy?: Policy; opponent?: Policy }) {
  if(!Number.isInteger(pairs)||pairs<1) throw new Error('pairs must be a positive integer');
  const rng=random(seed);const times:number[]=[];const pairedRates:number[]=[];
  let wins=0;let pointAdvantage=0;
@@ -29,7 +32,7 @@ export function runBenchmark({pairs,seed,policy=chooseBotAction}:{pairs:number;s
     if(++steps>53) throw new Error('Hand did not terminate');
     const improved=game.turn%2===improvedTeam;
     const view=observe(game,game.turn);const start=performance.now();
-    const action=(improved?policy:baseline)(view);
+    const action=(improved?policy:opponent)(view);
     if(improved) times.push(performance.now()-start);
     if(!action) throw new Error('Active bot did not return an action');
     game=action.type==='trump'?chooseTrump(game,game.turn,action.suit):playCard(game,game.turn,action.cardId);
@@ -49,9 +52,18 @@ export function runBenchmark({pairs,seed,policy=chooseBotAction}:{pairs:number;s
 }
 
 if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href) {
- const validation=process.argv.includes('--validation');
- // Separate fixed sets: validation is not used to tune tactical weights.
- const result=runBenchmark({pairs:validation?1000:200,seed:validation?0x5eed7654:0x20260907});
- console.log(JSON.stringify({set:validation?'held-out validation':'development',...result},null,2));
- if(validation && result.winRate<0.65) process.exitCode=1;
+ const validation = process.argv.includes('--validation');
+ const comparePrevious = process.argv.includes('--previous');
+ const opponent = comparePrevious ? previous : baseline;
+ // Separate fixed sets. The previous-policy validation uses fresh deals.
+ const validationSeed = comparePrevious ? 0x5eed3903 : 0x5eed7654;
+ const result = runBenchmark({
+  pairs: validation ? 1000 : 200, seed: validation ? validationSeed : 0x20260907, opponent,
+ });
+ console.log(JSON.stringify({
+  set: validation ? 'held-out validation' : 'development',
+  opponent: comparePrevious ? 'tactical e4cdc48' : 'lowest legal card',
+  ...result,
+ }, null, 2));
+ if (validation && !comparePrevious && result.winRate < 0.65) process.exitCode = 1;
 }

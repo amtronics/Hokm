@@ -32,6 +32,8 @@ test('English and Persian controls stay readable through home, lobby and game', 
   }
   await expect(page.getByRole('button', { name: /^Refresh / })).toBeEnabled();
   await page.screenshot({ path: testInfo.outputPath('bilingual-home.png'), fullPage: true });
+  await page.getByRole('link', { name: /Public tables.*میزهای عمومی/ }).press('Enter');
+  await expect(page.getByRole('heading', { name: /Available public tables/ })).toBeFocused();
   await page.getByRole('textbox', { name: /Your name/ }).fill('امین Test');
   await page.getByRole('textbox', { name: /Room code/ }).fill('۱۲۳۴۵۶');
   await expect(page.getByRole('textbox', { name: /Room code/ })).toHaveAttribute('aria-invalid', 'true');
@@ -62,7 +64,10 @@ test('English and Persian controls stay readable through home, lobby and game', 
   await page.screenshot({ path: testInfo.outputPath('bilingual-lobby.png'), fullPage: true });
   await page.getByRole('button', { name: /^Copy code / }).click();
   await expect(page.locator('.shell--lobby .status-region .notice')).toBeInViewport();
+  await expect(page.locator('.ready-count')).toContainText('0 / 1');
   await page.getByRole('button', { name: /^Ready / }).click();
+  await expect(page.locator('.ready-count')).toContainText('1 / 1');
+  await expect(page.locator('.lobby-seat--self')).toHaveAttribute('data-ready', 'true');
   await page.getByRole('button', { name: /Start with bots.*شروع با ربات‌ها/ }).click();
   await expect(page.getByRole('heading', { name: /Hokm table.*میز حکم/ })).toBeVisible();
   await expect(page.locator('.hand .persian')).not.toHaveCount(0);

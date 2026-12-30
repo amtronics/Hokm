@@ -83,11 +83,23 @@ export function App() {
         <h1><Label text="Hokm" /></h1>
         <p className="subtitle"><Label text="The classic Persian card game" /></p>
         <p className="sr-only"><Label text="Browse public tables, create a room, or join friends with a code or invite link." /></p>
-        <HowToPlay />
+        <div className="home-links">
+          <HowToPlay />
+          <a href="#public-tables-title">
+            <Icon name="people" />
+            <Label text="Public tables" fa="میزهای عمومی" />
+            {!game.tablesLoading && !game.tablesError && (
+              <span className="table-count">{game.tables.length}</span>
+            )}
+          </a>
+        </div>
       </header>
 
       <div className="entry-forms">
-        <h2><Label text="Take your seat" /></h2>
+        <h2>
+          <Label text="Take your seat" />
+          <span className="suit-mark" aria-hidden="true">♣︎<span>♦︎</span>♠︎<span>♥︎</span></span>
+        </h2>
         <label><Label text="Your name" /><span className="name-field"><Icon name="user" /><input
             form={code ? 'join-room' : 'create-room'}
             aria-describedby={validCode && !name.trim() ? 'name-hint' : undefined}
@@ -107,17 +119,21 @@ export function App() {
         <form id="create-room" onSubmit={create}>
           <fieldset className="visibility-choice">
             <legend><Label text="Room visibility" /></legend>
-            <label>
-              <input type="radio" name="visibility" value="public" checked={visibility === 'public'} onChange={() => setVisibility('public')} /><Icon name="globe" /><Label text="Public" /></label>
-            <label>
-              <input type="radio" name="visibility" value="private" checked={visibility === 'private'} onChange={() => setVisibility('private')} /><Icon name="lock" /><Label text="Private" /></label>
+            {(['public', 'private'] as const).map(option => (
+              <label key={option}>
+                <input type="radio" name="visibility" value={option} checked={visibility === option} onChange={() => setVisibility(option)} />
+                <Icon name={option === 'public' ? 'globe' : 'lock'} />
+                <Label text={option === 'public' ? 'Public' : 'Private'} />
+                <Icon name="check" />
+              </label>
+            ))}
             <p aria-live="polite"><Label text={visibility === 'public' ? 'Anyone can find and join this table.' : 'Guests need a room code or invite link.'} /></p>
           </fieldset>
           <button type="submit" className={validCode ? 'secondary' : undefined} disabled={game.pending || !name.trim() || game.connection !== 'connected'}><Icon name="plus" /><Label text="Create room" /></button>
         </form>
 
         <div className="divider"><Label text="or" /></div>
-        <form id="join-room" className="join-form" onSubmit={join}>
+        <form id="join-room" className="join-form" data-complete={validCode} onSubmit={join}>
           <label><Label text="Room code" /><input
               name="code"
               dir="ltr"
@@ -132,7 +148,11 @@ export function App() {
               onChange={(event) => setCode(event.target.value.toUpperCase())}
             />
           </label>
-          <p id="room-code-hint" className={invalidCode ? 'hint code-hint code-hint--error' : 'hint code-hint'} aria-live="polite"><Label text="Use 6 English letters (A–Z) or digits (2–9)." fa={`۶ نویسه از حروف انگلیسی (${isolate('A–Z')}) یا ارقام (${isolate('2–9')}) وارد کنید.`} /></p>
+          <p id="room-code-hint" className={invalidCode ? 'hint code-hint code-hint--error' : 'hint code-hint'} aria-live="polite">
+            {validCode && name.trim()
+              ? <Label text="Select Join room to use this code." fa="برای استفاده از این کد، «ورود به اتاق» را بزنید." />
+              : <Label text="Use 6 English letters (A–Z) or digits (2–9)." fa={`۶ نویسه از حروف انگلیسی (${isolate('A–Z')}) یا ارقام (${isolate('2–9')}) وارد کنید.`} />}
+          </p>
           <button type="submit" className={validCode ? undefined : 'secondary'} disabled={game.pending || !name.trim() || !validCode || game.connection !== 'connected'}><Icon name="enter" /><Label text="Join room" /></button>
         </form>
         <ConnectionStatus error={game.error} notice={game.notice} connection={game.connection} onRetry={game.retryConnection} revealError />

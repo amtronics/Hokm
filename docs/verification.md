@@ -174,3 +174,17 @@ The targeted direct commands use the same installed `@playwright/test` CLI as th
 - `node node_modules/vitest/vitest.mjs run tests/frontend.test.ts tests/bilingual.test.ts --reporter=dot`: 37 tests passed. `pnpm build` passed TypeScript checking and both production bundles. `git diff --check` passed.
 - `node node_modules/@playwright/test/cli.js test e2e/bilingual.spec.ts e2e/rooms-discovery.spec.ts --project=desktop-chromium --project=android-chromium --workers=1 --output=test-results-deduplicated-ui`: nine passed, six intentional project skips, one failed. The batch-count test saw 42 tables instead of its expected 41 because the shared local server contained another room. It now searches a unique fixture prefix so unrelated rooms do not affect the count; the focused desktop `--grep 'search batches'` rerun passed. All ten applicable cases therefore passed across the two runs.
 - Checked the generated lobby/game screenshots; the responsive flow covers 320, 360, 600 and 1280px widths, with no horizontal overflow. The local Vite/server processes remain running for manual review. No new Firefox, WebKit or physical-device checks were performed for this follow-up.
+
+## Partnership tactics and paired deals
+
+The current policy uses its own legal cards, observed plays, public Hakem and trick counts. When playing second to a low lead, it can save a vulnerable honor for later while partner has the last play. At six tricks for either team, it contests the trick immediately. It favors fresh suits for cashing winners, can develop a long trump suit, and uses a low trump to cut unless the next opponent has shown a void in the led suit. An unseen card is a possibility, never evidence of a particular player's holding.
+
+The 82.3% win rate quoted in the original tactical bot verification and README was measured for the previous policy against the lowest-legal-card baseline. To compare the updated bots directly against that previous tactical policy, use the following commands. The previous policy shipped at `e4cdc48`. The benchmark freezes both the decision code and its knowledge builder in `benchmarks/previous.ts`, outside the production server.
+
+```sh
+pnpm exec tsx benchmarks/bots.ts --previous
+pnpm exec tsx benchmarks/bots.ts --previous --validation
+pnpm benchmark:bots
+```
+
+The first command runs 200 development pairs. The second compares the same policies on 1,000 different paired deals (seed `0x5eed3903`). The third keeps the existing 65% validation threshold against the much simpler lowest-legal-card policy. For each pair, the same shuffled deck and Hakem are used twice, with the two partnerships swapping policies. A policy sees only its seat's private view on each turn. The paired 95% interval uses each deal's average win rate across the two hands. Mean point advantage includes 7–0 bonuses. Results measure hands against these specific bots. Human play and full-match winning rates can differ.

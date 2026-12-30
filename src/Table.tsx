@@ -1,6 +1,7 @@
 import type { Action } from '../shared/protocol';
-import { SUITS, type PlayedCard, type RoomView, type Suit } from '../shared/types';
-import { Card } from './Card';
+import { SUITS, type PlayedCard, type RoomView, type Seat, type Suit } from '../shared/types';
+import { winningPlay } from '../shared/rules';
+import { Card, cardName, persianCardName } from './Card';
 import { Hand } from './Hand';
 import { useId } from 'react';
 import { Label, Message, AccessibleLabel, LabeledValue, isolate } from './Label';
@@ -8,6 +9,7 @@ import { PlayerSeat } from './PlayerSeat';
 import { tablePosition } from './table-layout';
 import { TEAM_CLASSES, TEAM_NAMES, teamForSeat } from './teams';
 import { messages } from './messages';
+import './trick.css';
 
 const suitSymbols: Record<Suit, string> = {
   clubs: '\u2663',
@@ -24,7 +26,17 @@ export interface TableProps {
   onLeave: () => void;
 }
 
-function PlayerCards({ plays, state, spatial = false }: { plays: PlayedCard[]; state: RoomView; spatial?: boolean }) {
+function seatName(state: RoomView, seat: Seat, fa = false) {
+  const player = state.players.find(player => player.seat === seat);
+  return isolate(player?.name ?? `${fa ? 'صندلی' : 'Seat'} ${seat + 1}`);
+}
+
+function PlayerCards({ plays, state, spatial = false, winner }: {
+  plays: PlayedCard[];
+  state: RoomView;
+  spatial?: boolean;
+  winner?: Seat;
+}) {
   if (plays.length === 0) return <p className="table-empty"><span aria-hidden="true">♠</span><Label text="No cards played yet." /><small><Label text="Play moves anticlockwise" /></small></p>;
   return (
     <div className={spatial ? 'trick-cards' : 'played-cards'}>
@@ -32,13 +44,52 @@ function PlayerCards({ plays, state, spatial = false }: { plays: PlayedCard[]; s
         const player = state.players.find((candidate) => candidate.seat === play.seat);
         const teamClass = TEAM_CLASSES[teamForSeat(play.seat)];
         return (
-          <div className={`played-card${spatial ? ` played-card--${tablePosition(play.seat, state.selfSeat)}` : ` ${teamClass}`}`} data-seat={play.seat} key={`${play.seat}-${play.card.id}`}>
+          <div
+            className={`played-card${spatial ? ` played-card--${tablePosition(play.seat, state.selfSeat)}` : ` ${teamClass}`}`}
+            data-seat={play.seat}
+            data-winning={spatial && play.seat === winner ? 'true' : undefined}
+            data-won={!spatial && play.seat === winner ? 'true' : undefined}
+            key={play.card.id}
+          >
             <span className={spatial ? 'sr-only' : 'played-card-player'}>{!spatial && <span className="team-dot" aria-hidden="true" />}{player ? <bdi dir="auto">{player.name}</bdi> : <Label text={`Seat ${play.seat + 1}`} fa={`صندلی ${play.seat + 1}`} />}</span>
             <Card card={play.card} readonly />
           </div>
         );
       })}
     </div>
+  );
+}
+
+// The public log includes the active plays and the latest completed trick.
+// Leave that last group to the server's lastTrick and the timed reveal.
+function TrickHistory({ state }: { state: RoomView }) {
+  const game = state.game;
+  if (!game?.lastTrick || !game.trump) return null;
+  const earlier = Math.floor(game.playedCards.length / 4) - 1;
+  if (earlier < 1) return null;
+
+  return (
+    <details className="trick-history">
+      <summary><LabeledValue text="Earlier tricks" value={earlier} /></summary>
+      <ol reversed>
+        {Array.from({ length: earlier }, (_, index) => {
+          const number = earlier - index;
+          const plays = game.playedCards.slice(4 * (number - 1), 4 * number);
+          const winner = winningPlay(plays, game.trump)!.seat;
+          return (
+            <li key={number}>
+              <p>
+                <Label
+                  text={`Trick ${number} · ${seatName(state, winner)} wins`}
+                  fa={`دور ${number} · برنده ${seatName(state, winner, true)}`}
+                />
+              </p>
+              <PlayerCards plays={plays} state={state} winner={winner} />
+            </li>
+          );
+        })}
+      </ol>
+    </details>
   );
 }
 
@@ -49,12 +100,14 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
 
   const isHost = state.hostId === state.selfId;
   const blocked = pending || disconnected || state.pausedUntil !== null || state.playPaused || Boolean(state.endedReason);
-  const playerName = (seat: number, fa = false) => isolate(state.players.find((player) => player.seat === seat)?.name ?? `${fa ? 'صندلی' : 'Seat'} ${seat + 1}`);
   const activeGame = game.phase !== 'matchEnd';
   const takingTurns = !blocked && (game.phase === 'playing' || game.phase === 'trump');
   const yourTurn = takingTurns && game.turn === state.selfSeat;
   const resolvingTrick = state.playPaused && game.trick.length === 0 && game.lastTrick !== null;
   const currentPlays = resolvingTrick ? game.lastTrick!.plays : game.trick;
+  const leader = game.phase === 'playing' ? winningPlay(game.trick, game.trump) : null;
+  const reason = leader?.card.suit === game.trump ? 'Highest trump' : 'Highest in led suit';
+  const trickNumber = game.tricks[0] + game.tricks[1] + (resolvingTrick ? 0 : 1);
   const leave = () => {
     const warning = 'A bot will take over your seat. You cannot rejoin this match. Leave room?';
     if (!activeGame || typeof window === 'undefined' || window.confirm(`${warning}\n\n${messages[warning]}`)) {
@@ -95,17 +148,31 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
         ))}
         <section className="current-trick" aria-labelledby="current-trick-title">
           <h2 id="current-trick-title" className="sr-only"><Label text="Current trick" /></h2>
-          <PlayerCards plays={currentPlays} state={state} spatial />
+          <PlayerCards plays={currentPlays} state={state} spatial winner={leader?.seat} />
         </section>
       </section>
 
-      {resolvingTrick ? <p className="turn-notice" role="status"><Label text="Resolving trick…" /></p> : <p className={`turn-notice${yourTurn ? ' turn-notice--yours' : ''}`} role="status">
-        {state.playPaused && !disconnected && state.pausedUntil === null ? <Label text="Card played" />
-          : blocked ? <Label text={pending ? 'Sending your move…' : 'Play is paused'} />
-          : game.phase === 'trump' ? (yourTurn ? <Label text="Choose trump from your first five cards" /> : <Label text={`${playerName(game.hakem)} is choosing trump`} fa={`${playerName(game.hakem, true)} در حال انتخاب حکم است`} />)
-          : game.phase === 'playing' ? (yourTurn ? <Label text="Your turn · Choose a card below" fa="نوبت شماست · یکی از کارت‌های زیر را انتخاب کنید" /> : <Label text={`${playerName(game.turn)} is playing`} fa={`${playerName(game.turn, true)} در حال بازی است`} />)
-          : <Label text={game.phase === 'matchEnd' ? 'Match complete' : 'Hand complete'} />}
-      </p>}
+      <div className="trick-status" role="status">
+        {leader ? (
+          <p className="trick-leader">
+            <Label
+              text={`${seatName(state, leader.seat)} ahead · ${cardName(leader.card)} · ${reason}`}
+              fa={`${seatName(state, leader.seat, true)} پیشتاز است · ${persianCardName(leader.card)} · ${messages[reason]}`}
+            />
+          </p>
+        ) : resolvingTrick ? (
+          <p><Label text={`Trick ${trickNumber} · Four cards played`} fa={`دور ${trickNumber} · چهار کارت بازی شد`} /></p>
+        ) : game.phase === 'playing' ? (
+          <p><Label text={`Trick ${trickNumber} · First card sets the suit`} fa={`دور ${trickNumber} · کارت اول خال دور را تعیین می‌کند`} /></p>
+        ) : null}
+        {resolvingTrick ? <p className="turn-notice"><Label text="Resolving trick…" /></p> : <p className={`turn-notice${yourTurn ? ' turn-notice--yours' : ''}`}>
+          {state.playPaused && !disconnected && state.pausedUntil === null ? <Label text="Card played" />
+            : blocked ? <Label text={pending ? 'Sending your move…' : 'Play is paused'} />
+            : game.phase === 'trump' ? (yourTurn ? <Label text="Choose trump from your first five cards" /> : <Label text={`${seatName(state, game.hakem)} is choosing trump`} fa={`${seatName(state, game.hakem, true)} در حال انتخاب حکم است`} />)
+            : game.phase === 'playing' ? (yourTurn ? <Label text="Your turn · Choose a card below" fa="نوبت شماست · یکی از کارت‌های زیر را انتخاب کنید" /> : <Label text={`${seatName(state, game.turn)} is playing`} fa={`${seatName(state, game.turn, true)} در حال بازی است`} />)
+            : <Label text={game.phase === 'matchEnd' ? 'Match complete' : 'Hand complete'} />}
+        </p>}
+      </div>
 
       {game.phase === 'handEnd' && !state.playPaused && (
         <section className="result" role="status">
@@ -156,11 +223,12 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
         <h2 id="previous-trick-title"><Label text="Previous trick" /></h2>
         {game.lastTrick && !resolvingTrick ? (
           <>
-            <p className="hint"><Label text={`Won by ${playerName(game.lastTrick.winner)}`} fa={`برنده: ${playerName(game.lastTrick.winner, true)}`} /></p>
-            <details><summary><Label text="View the four cards" /></summary><PlayerCards plays={game.lastTrick.plays} state={state} /></details>
+            <p className="hint"><Label text={`Won by ${seatName(state, game.lastTrick.winner)}`} fa={`برنده: ${seatName(state, game.lastTrick.winner, true)}`} /></p>
+            <details><summary><Label text="View the four cards" /></summary><PlayerCards plays={game.lastTrick.plays} state={state} winner={game.lastTrick.winner} /></details>
           </>
         ) : <p className="hint"><Label text="No previous trick." /></p>}
       </section>
+      <TrickHistory key={game.handNumber} state={state} />
     </main>
   );
 }

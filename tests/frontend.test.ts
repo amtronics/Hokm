@@ -95,6 +95,8 @@ describe('PublicTables', () => {
       ...callbacks,
     }));
     expect(available).toContain('Amin');
+    expect(available.match(/data-occupied="true"/g)).toHaveLength(2);
+    expect(available.match(/data-occupied="false"/g)).toHaveLength(2);
     expect(available).toContain('>Seats taken</bdi>');
     expect(available).toContain('>2 / 4</bdi>');
     expect(available).toContain('>Reconnecting</bdi>');
@@ -240,6 +242,19 @@ describe('Lobby', () => {
     expect(html).toMatch(/class="player player--bottom team--blue lobby-seat lobby-seat--self"/);
     expect(html).toMatch(/class="player player--right team--orange lobby-seat"/);
     expect(html).toContain(">Swap seats with ⁨Bea⁩</bdi> <bdi class=\"persian\" lang=\"fa\" dir=\"rtl\">جابه‌جایی صندلی با ⁨Bea⁩</bdi>");
+  });
+
+  it('counts only connected ready players while keeping reserved seats in the total', () => {
+    const state = room();
+    state.players[1].connected = false;
+    state.players[2].ready = false;
+    const html = renderToStaticMarkup(createElement(Lobby, {
+      state, pending: false, onCommand: () => undefined, onLeave: () => undefined,
+      onCopyCode: () => undefined, onCopyInviteLink: () => undefined,
+    }));
+    expect(html).toContain('>2 / 4</bdi>');
+    expect(html.match(/data-ready="true"/g)).toHaveLength(2);
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>[^<]*<span[^>]*><bdi[^>]*>Start game</);
   });
 
   it('keeps start disabled until every seat has a connected ready player', () => {
@@ -393,6 +408,56 @@ describe('graphical table', () => {
     expect(render(state)).toContain('Play is paused');
   });
 
+  it('marks a single public leader and explains a trump overtaking the led suit', () => {
+    const state = playing();
+    const game = state.game!;
+    game.trick.push({ seat: 2, card: { id: 'diamonds-14', suit: 'diamonds', rank: 14 } });
+    game.playedCards = [...game.trick];
+    game.turn = 3;
+    const before = render(state);
+    expect(before).toContain('\u2068Bea\u2069 ahead · King of hearts · Highest in led suit');
+    expect(before).toContain('بالاترین کارت از خال اول');
+    expect(before).toMatch(/data-seat="1"[^>]*data-winning="true"/);
+
+    game.trick.push({ seat: 3, card: { id: 'spades-2', suit: 'spades', rank: 2 } });
+    game.playedCards = [...game.trick];
+    game.turn = 0;
+    const after = render(state);
+    expect(after).toContain('\u2068Dee\u2069 ahead · 2 of spades · Highest trump');
+    expect(after).toContain('بالاترین حکم');
+    expect(after.match(/data-winning="true"/g)).toHaveLength(1);
+    expect(after).toMatch(/data-seat="3"[^>]*data-winning="true"/);
+    expect(after).not.toContain('Earlier tricks');
+  });
+
+  it('reviews only older groups of four in reverse order and clears them on a new deal', () => {
+    const play = (seat: 0 | 1 | 2 | 3, suit: CardType['suit'], rank: number) =>
+      ({ seat, card: { id: `${suit}-${rank}`, suit, rank } });
+    const first = [play(0, 'hearts', 9), play(1, 'hearts', 13), play(2, 'hearts', 7), play(3, 'hearts', 3)];
+    const second = [play(1, 'clubs', 10), play(2, 'clubs', 14), play(3, 'spades', 2), play(0, 'clubs', 9)];
+    const latest = [play(3, 'diamonds', 5), play(0, 'diamonds', 10), play(1, 'diamonds', 13), play(2, 'diamonds', 9)];
+    const state = playing();
+    const game = state.game!;
+    game.trick = [play(1, 'hearts', 4)];
+    game.turn = 2;
+    game.tricks = [0, 3];
+    game.lastTrick = { winner: 1, plays: latest };
+    game.playedCards = [...first, ...second, ...latest, ...game.trick];
+
+    const history = render(state).match(/<details class="trick-history"[\s\S]*?<\/details>/)?.[0] ?? '';
+    expect(history).toContain('دورهای پیشین');
+    expect(history).toMatch(/Trick 2 · \u2068Dee\u2069 wins[\s\S]*Trick 1 · \u2068Bea\u2069 wins/);
+    expect(history.match(/role="img"/g)).toHaveLength(8);
+    expect(history.match(/data-won="true"/g)).toHaveLength(2);
+    expect(history).not.toContain('King of diamonds');
+    expect(history).not.toContain('4 of hearts');
+    expect(history).not.toContain('Ace of spades');
+    expect(history).not.toContain('<button');
+
+    state.game = { ...game, handNumber: game.handNumber + 1, playedCards: [], trick: [], lastTrick: null, tricks: [0, 0] };
+    expect(render(state)).not.toContain('Earlier tricks');
+  });
+
   it('shows team colours in the previous trick without seat numbers on player cards', () => {
     const state = playing();
     state.game = {
@@ -438,6 +503,10 @@ describe('graphical table', () => {
     expect(currentTrick).toContain(">Jack of hearts</bdi> <bdi class=\"persian\" lang=\"fa\" dir=\"rtl\">سرباز دل</bdi>");
     expect(currentTrick).toContain(">Ace of hearts</bdi> <bdi class=\"persian\" lang=\"fa\" dir=\"rtl\">آس دل</bdi>");
     expect(currentTrick).toContain(">Queen of hearts</bdi> <bdi class=\"persian\" lang=\"fa\" dir=\"rtl\">بی‌بی دل</bdi>");
+    expect(html).not.toContain('data-winning');
+    expect(html).not.toContain('trick-leader');
+    expect(html).not.toContain('Won by');
+    expect(html).not.toContain('data-won');
     expect(html).toContain('Resolving trick');
     expect(html).not.toContain('player--turn');
   });

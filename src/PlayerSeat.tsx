@@ -3,6 +3,7 @@ import { tablePosition } from './table-layout';
 import { useId } from 'react';
 import { Label, AccessibleLabel, isolate } from './Label';
 import { messages } from './messages';
+import { Icon } from './Icon';
 import { TEAM_CLASSES, TEAM_NAMES, teamForSeat } from './teams';
 
 interface PlayerSeatProps {
@@ -30,7 +31,7 @@ export function PlayerSeat({ player, selfSeat, hakem, isTurn, teamTricks }: Play
         <strong>{teamTricks}</strong> <Label text="Tricks" />
       </span>
       {player.kind === 'bot' && player.replacedPlayerName !== undefined && <span className="player-tag"><Label text={`Replaced ${isolate(player.replacedPlayerName)}`} fa={`جایگزین ${isolate(player.replacedPlayerName)}`} /></span>}
-      {player.seat === hakem && <span className="player-tag"><Label text="Hakem" /></span>}
+      {player.seat === hakem && <span className="player-tag player-tag--hakem"><Icon name="crown" /><Label text="Hakem" /></span>}
       {!player.connected ? <span className="player-tag"><Label text="Disconnected" /></span> : isTurn && <span className="player-tag player-tag--turn"><Label text={isSelf ? 'Your turn' : 'Playing'} /></span>}
     </div>
   );

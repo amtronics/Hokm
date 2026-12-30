@@ -3,6 +3,14 @@ import { chooseTrump,createDeck,newGame } from '../shared/rules';
 import { chooseBotAction } from '../server/bots';
 import { runBenchmark,observe } from '../benchmarks/bots';
 import { chooseBotAction as baseline } from '../benchmarks/baseline';
+import { chooseBotAction as previous } from '../benchmarks/previous';
+
+it('uses the selected tactical opponent for both sides of every paired deal', () => {
+  const result = runBenchmark({ pairs: 8, seed: 19, policy: previous, opponent: previous });
+  expect(result.wins).toBe(8);
+  expect(result.paired95PercentInterval).toEqual([0.5, 0.5]);
+  expect(result.meanPointAdvantage).toBe(0);
+});
 it('balances identical policies at exactly fifty percent using swapped-team paired deals',()=>{
  const result=runBenchmark({pairs:8,seed:19,policy:baseline});
  expect(result.hands).toBe(16);expect(result.wins).toBe(8);
