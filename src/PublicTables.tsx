@@ -1,4 +1,5 @@
 import { Icon } from './Icon';
+import { useLanguage } from './Language';
 import { Label, Message, AccessibleLabel, LabeledValue, isolate } from './Label';
 import { useId, useState } from 'react';
 import type { PublicTableSummary } from '../shared/types';
@@ -32,6 +33,7 @@ export function PublicTables({
   onRefresh,
 }: PublicTablesProps) {
   const labelId = useId();
+  const { number } = useLanguage();
   const [query, setQuery] = useState('');
   const [visibleLimit, setVisibleLimit] = useState(TABLE_BATCH_SIZE);
   const matchingTables = filterPublicTables(tables, query);
@@ -71,7 +73,7 @@ export function PublicTables({
               <span id="public-table-search-hint" className="hint"><Label text="Host name or room code" /></span>
             </label>
             <p className="public-table-count" aria-live="polite">
-              <LabeledValue text="Tables shown" value={visibleTables.length === matchingTables.length ? visibleTables.length : `${visibleTables.length} / ${matchingTables.length}`} />
+              <LabeledValue text="Tables shown" value={visibleTables.length === matchingTables.length ? number(visibleTables.length) : `${number(visibleTables.length)} / ${number(matchingTables.length)}`} />
             </p>
             {matchingTables.length === 0 ? (
               <p className="public-tables-status"><Label text="No public tables match your search." /></p>
@@ -89,8 +91,8 @@ export function PublicTables({
                         <span className="seat-meter" aria-hidden="true">
                           {[0, 1, 2, 3].map(index => <span key={index} data-occupied={index < table.occupiedSeats} />)}
                         </span>
-                        <span><LabeledValue text="Seats taken" value={`${table.occupiedSeats} / 4`} /></span>
-                        {table.reconnectingSeats > 0 && <span className="reconnecting-count"><LabeledValue text="Reconnecting" value={table.reconnectingSeats} /></span>}
+                        <span><LabeledValue text="Seats taken" value={`${number(table.occupiedSeats)} / ${number(4)}`} /></span>
+                        {table.reconnectingSeats > 0 && <span className="reconnecting-count"><LabeledValue text="Reconnecting" value={number(table.reconnectingSeats)} /></span>}
                       </div>
                       <button
                         type="button"

@@ -128,7 +128,7 @@
 .sl-kitty i:nth-child(4) { transform: rotate(12deg) translateY(4px); }
 
 .sl-table .sl-step { font-size: 1.3rem; width: 46px; padding: 0; }
-.sl-table .sl-hand { gap: clamp(6px, .85vw, 10px); direction: ltr; }
+.sl-table .sl-hand { gap: clamp(6px, .85vw, 10px); }
 .sl-table .sl-hand .card { width: clamp(44px, 7vw, 71px); height: clamp(63px, 10vw, 101px); }
 .sl-table .sl-hand button.sl-choice {
   position: relative;

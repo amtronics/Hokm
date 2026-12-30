@@ -1,14 +1,19 @@
-import { createElement } from 'react';
+import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Card as CardType, PublicTableSummary, RoomView } from '../shared/types';
 import { App, ConnectionStatus, inviteCodeFromSearch } from '../src/App';
 import { Card } from '../src/Card';
 import { Hand } from '../src/Hand';
+import { LanguageProvider } from '../src/Language';
 import { Lobby } from '../src/Lobby';
 import { PlayerSeat } from '../src/PlayerSeat';
 import { filterPublicTables, PublicTables } from '../src/PublicTables';
 import { Table } from '../src/Table';
+
+function persian(child: ReactElement) {
+  return renderToStaticMarkup(createElement(LanguageProvider, { initialLanguage: 'fa' }, child));
+}
 
 const aceOfSpades: CardType = { id: 'spades-14', suit: 'spades', rank: 14 };
 
@@ -37,7 +42,8 @@ describe('Card', () => {
     const html = renderToStaticMarkup(createElement(Card, { card: aceOfSpades, disabled: false, onPlay: () => undefined }));
 
     expect(html).toContain('data-card-id="spades-14"');
-    expect(html).toContain(">Play Ace of spades</bdi> <bdi class=\"persian\" lang=\"fa\" dir=\"rtl\">بازی با آس پیک</bdi>");
+    expect(html).toContain('>Play Ace of spades</bdi>');
+    expect(html).not.toContain('بازی با آس پیک');
     expect(html).toContain('A');
     expect(html).toContain(String.fromCodePoint(0x2660));
     expect(html).not.toContain('<img');
@@ -89,11 +95,12 @@ describe('PublicTables', () => {
   };
 
   it('renders available, reconnecting, empty and failed public-table states', () => {
-    const available = renderToStaticMarkup(createElement(PublicTables, {
+    const table = createElement(PublicTables, {
       tables: [{ code: 'ABC234', hostName: 'Amin', occupiedSeats: 2, reconnectingSeats: 1 }],
       loading: false, error: null, disabled: false,
       ...callbacks,
-    }));
+    });
+    const available = renderToStaticMarkup(table);
     expect(available).toContain('Amin');
     expect(available.match(/data-occupied="true"/g)).toHaveLength(2);
     expect(available.match(/data-occupied="false"/g)).toHaveLength(2);
@@ -101,7 +108,13 @@ describe('PublicTables', () => {
     expect(available).toContain('>2 / 4</bdi>');
     expect(available).toContain('>Reconnecting</bdi>');
     expect(available).toContain('>1</bdi>');
-    expect(available).toContain(">Join public table ABC234 hosted by ⁨Amin⁩</bdi> <bdi class=\"persian\" lang=\"fa\" dir=\"rtl\">ورود به میز عمومی ⁨ABC234⁩، میزبان: ⁨Amin⁩</bdi>");
+    expect(available).toContain('>Join public table ABC234 hosted by ⁨Amin⁩</bdi>');
+    expect(available).not.toContain('ورود به میز عمومی');
+    const fa = persian(table);
+    expect(fa).toContain('>ورود به میز عمومی ⁨ABC234⁩، میزبان: ⁨Amin⁩</bdi>');
+    expect(fa).toContain('>۲ / ۴</bdi>');
+    expect(fa).toContain('>۱</bdi>');
+    expect(fa).not.toContain('Join public table');
 
     const empty = renderToStaticMarkup(createElement(PublicTables, {
       tables: [], loading: false, error: null, disabled: false,
@@ -196,27 +209,36 @@ describe('Hand', () => {
 });
 
 describe('Lobby', () => {
-  it('uses the game-table presentation for bilingual seat selection', () => {
-    const html = renderToStaticMarkup(createElement(Lobby, {
+  it('localizes seat selection without changing the table layout', () => {
+    const lobby = createElement(Lobby, {
       state: room(),
       pending: false,
       onCommand: () => undefined,
       onLeave: () => undefined,
       onCopyCode: () => undefined,
       onCopyInviteLink: () => undefined,
-    }));
+    });
+    const html = renderToStaticMarkup(lobby);
     const text = html.replace(/<[^>]+>/g, '');
-
-    expect(text).toContain('Choose a seat انتخاب صندلی');
-    expect(text).toContain('Partner یار شما');
+    const fa = persian(lobby);
+    expect(text).toContain('Choose a seat');
+    expect(text).toContain('Partner');
+    expect(text).not.toContain('انتخاب صندلی');
+    expect(fa).toContain('انتخاب صندلی');
+    expect(fa).toContain('یار شما');
+    expect(fa).toContain('جابه‌جایی صندلی با ⁨Bea⁩');
+    expect(fa).toContain('تیم آبی، صندلی ۱');
+    expect(fa).toContain('>ABC234</bdi>');
+    expect(fa).not.toContain('Swap seats');
+    expect(fa).toMatch(/class="[^"]*player--bottom[^"]*team--blue[^"]*"/);
     expect(text).toContain('Select an occupied seat to swap with that player.');
-    expect(text).toContain('برای جابه‌جایی با آن بازیکن، یک صندلی اشغال‌شده را انتخاب کنید.');
+    expect(fa).toContain('برای جابه‌جایی با آن بازیکن، یک صندلی اشغال‌شده را انتخاب کنید.');
     expect(text).not.toContain('Teammates sit opposite');
     expect(text).not.toContain('Everyone must ready again');
     expect(html).toContain('class="felt-table lobby-table"');
     expect(html).toMatch(/class="[^"]*player--bottom[^"]*team--blue[^"]*"/);
     expect(html).toMatch(/class="[^"]*player-avatar[^"]*"/);
-    expect(html).toContain(">Swap seats with ⁨Bea⁩</bdi> <bdi class=\"persian\" lang=\"fa\" dir=\"rtl\">جابه‌جایی صندلی با ⁨Bea⁩</bdi>");
+    expect(html).toContain('>Swap seats with ⁨Bea⁩</bdi>');
   });
 
   it('allows a ready host to start only when four connected players are ready', () => {
@@ -241,7 +263,7 @@ describe('Lobby', () => {
     expect(html).toContain('Orange team, seat 2');
     expect(html).toMatch(/class="player player--bottom team--blue lobby-seat lobby-seat--self"/);
     expect(html).toMatch(/class="player player--right team--orange lobby-seat"/);
-    expect(html).toContain(">Swap seats with ⁨Bea⁩</bdi> <bdi class=\"persian\" lang=\"fa\" dir=\"rtl\">جابه‌جایی صندلی با ⁨Bea⁩</bdi>");
+    expect(html).toContain('>Swap seats with ⁨Bea⁩</bdi>');
   });
 
   it('counts only connected ready players while keeping reserved seats in the total', () => {
@@ -309,19 +331,24 @@ describe('Table', () => {
       },
     });
 
-    const html = renderToStaticMarkup(createElement(Table, {
+    const table = createElement(Table, {
       state,
       pending: false,
       disconnected: false,
       onCommand: () => undefined,
       onLeave: () => undefined,
-    }));
-
+    });
+    const html = renderToStaticMarkup(table);
+    const fa = persian(table);
     expect(html).toContain('Choose trump');
     expect(html).toMatch(/>Choose spades as trump<\/bdi>/);
-    expect(html).toContain(">Orange team, 0 tricks</bdi> <bdi class=\"persian\" lang=\"fa\" dir=\"rtl\">تیم نارنجی، 0 دور</bdi>");
+    expect(html).toContain('>Orange team, 0 tricks</bdi>');
+    expect(fa).toContain('>تیم نارنجی، ۰ دور</bdi>');
+    expect(fa).toContain('انتخاب پیک به‌عنوان حکم');
+    expect(fa).not.toContain('Choose spades as trump');
     expect(html).not.toContain('hearts-13');
-    expect(html).toContain(">Players and current trick</bdi> <bdi class=\"persian\" lang=\"fa\" dir=\"rtl\">بازیکنان و دور جاری</bdi>");
+    expect(html).toContain('>Players and current trick</bdi>');
+    expect(fa).toContain('>بازیکنان و دور جاری</bdi>');
   });
 
   it('disables trump controls for a player who is not the Hakem', () => {
@@ -353,9 +380,12 @@ describe('graphical table', () => {
     playedCards: [], trick: [{ seat: 1, card: { id: 'hearts-13', suit: 'hearts', rank: 13 } }],
     lastTrick: null, tricks: [2, 1], scores: [3, 4], handNumber: 2, handWinner: null, handPoints: 0, winner: null,
   } });
-  const render = (state: RoomView, pending = false, disconnected = false) => renderToStaticMarkup(createElement(Table, {
+  const table = (state: RoomView, pending = false, disconnected = false) => createElement(Table, {
     state, pending, disconnected, onCommand: () => undefined, onLeave: () => undefined,
-  }));
+  });
+  const render = (state: RoomView, pending = false, disconnected = false) =>
+    renderToStaticMarkup(table(state, pending, disconnected));
+  const renderFa = (state: RoomView) => persian(table(state));
 
   it('anchors a public play beside the correct opponent and identifies both teams by colour', () => {
     const html = render(playing());
@@ -368,22 +398,24 @@ describe('graphical table', () => {
     expect(html).toMatch(/class="player player--right team--orange"/);
     expect(html).toContain('class="team-dot" aria-hidden="true"');
     expect(html).toContain('Your turn');
-    expect(html).toContain(">Orange team, 1 trick</bdi> <bdi class=\"persian\" lang=\"fa\" dir=\"rtl\">تیم نارنجی، 1 دور</bdi>");
+    expect(html).toContain('>Orange team, 1 trick</bdi>');
+    const fa = renderFa(playing());
+    expect(fa).toContain('>تیم نارنجی، ۱ دور</bdi>');
+    expect(fa).toContain('آبی · تیم شما');
+    expect(fa).toContain('نارنجی · حریفان');
+    expect(fa).not.toContain('Your turn');
   });
 
-  it('replaces player card counts with bilingual team trick counts on both teammates', () => {
-    const html = render(playing());
+  it.each([
+    [render, 'Blue team, 2 tricks', 'Orange team, 1 trick', 'Tricks'],
+    [renderFa, 'تیم آبی، ۲ دور', 'تیم نارنجی، ۱ دور', 'دور'],
+  ] as const)('shows team trick counts on both teammates for %s', (localized, blue, orange, tricks) => {
+    const html = localized(playing());
     const player = (seat: number) => html.match(new RegExp(`<div class="player [^>]+" data-seat="${seat}">[\\s\\S]*?<\\/div>`))?.[0] ?? '';
 
-    for (const seat of [0, 2]) {
-      expect(player(seat)).toContain(">Blue team, 2 tricks</bdi> <bdi class=\"persian\" lang=\"fa\" dir=\"rtl\">تیم آبی، 2 دور</bdi>");
-      expect(player(seat)).toContain('Tricks</bdi> <bdi class="persian" lang="fa" dir="rtl">دور</bdi>');
-      expect(player(seat)).not.toContain(' cards');
-      expect(player(seat)).not.toContain('card-back');
-    }
-    for (const seat of [1, 3]) {
-      expect(player(seat)).toContain(">Orange team, 1 trick</bdi> <bdi class=\"persian\" lang=\"fa\" dir=\"rtl\">تیم نارنجی، 1 دور</bdi>");
-      expect(player(seat)).toContain('Tricks</bdi> <bdi class="persian" lang="fa" dir="rtl">دور</bdi>');
+    for (const seat of [0, 1, 2, 3]) {
+      expect(player(seat)).toContain('>' + (seat % 2 ? orange : blue) + '</bdi>');
+      expect(player(seat)).toContain('>' + tricks + '</bdi>');
       expect(player(seat)).not.toContain(' cards');
       expect(player(seat)).not.toContain('card-back');
     }
@@ -399,7 +431,7 @@ describe('graphical table', () => {
     const heart: CardType = { id: 'hearts-3', rank: 3, suit: 'hearts' };
     state.game = { ...state.game!, hand: [heart, aceOfSpades], legalCardIds: [heart.id] };
     expect(render(state)).toContain('Follow hearts.');
-    expect(render(state)).toContain('خال دل را بازی کنید.');
+    expect(renderFa(state)).toContain('خال دل را بازی کنید.');
     expect(render(state, true)).not.toContain('Follow hearts.');
     state.playPaused = true;
     expect(render(state)).toContain('Card played');
@@ -416,7 +448,7 @@ describe('graphical table', () => {
     game.turn = 3;
     const before = render(state);
     expect(before).toContain('\u2068Bea\u2069 ahead · King of hearts · Highest in led suit');
-    expect(before).toContain('بالاترین کارت از خال اول');
+    expect(renderFa(state)).toContain('بالاترین کارت از خال اول');
     expect(before).toMatch(/data-seat="1"[^>]*data-winning="true"/);
 
     game.trick.push({ seat: 3, card: { id: 'spades-2', suit: 'spades', rank: 2 } });
@@ -424,7 +456,7 @@ describe('graphical table', () => {
     game.turn = 0;
     const after = render(state);
     expect(after).toContain('\u2068Dee\u2069 ahead · 2 of spades · Highest trump');
-    expect(after).toContain('بالاترین حکم');
+    expect(renderFa(state)).toContain('بالاترین حکم');
     expect(after.match(/data-winning="true"/g)).toHaveLength(1);
     expect(after).toMatch(/data-seat="3"[^>]*data-winning="true"/);
     expect(after).not.toContain('Earlier tricks');
@@ -445,7 +477,11 @@ describe('graphical table', () => {
     game.playedCards = [...first, ...second, ...latest, ...game.trick];
 
     const history = render(state).match(/<details class="trick-history"[\s\S]*?<\/details>/)?.[0] ?? '';
-    expect(history).toContain('دورهای پیشین');
+    const fa = renderFa(state).match(/<details class="trick-history"[\s\S]*?<\/details>/)?.[0] ?? '';
+    expect(fa).toContain('دورهای پیشین');
+    expect(fa).toMatch(/دور ۲ · برنده \u2068Dee\u2069[\s\S]*دور ۱ · برنده \u2068Bea\u2069/);
+    expect(fa).not.toContain('Trick ');
+    expect(history).toContain('Earlier tricks');
     expect(history).toMatch(/Trick 2 · \u2068Dee\u2069 wins[\s\S]*Trick 1 · \u2068Bea\u2069 wins/);
     expect(history.match(/role="img"/g)).toHaveLength(8);
     expect(history.match(/data-won="true"/g)).toHaveLength(2);
@@ -499,10 +535,14 @@ describe('graphical table', () => {
 
     const html = render(state);
     const currentTrick = html.match(/<section class="current-trick"[\s\S]*?<\/section>/)?.[0] ?? '';
-    expect(currentTrick).toContain(">10 of hearts</bdi> <bdi class=\"persian\" lang=\"fa\" dir=\"rtl\">10 دل</bdi>");
-    expect(currentTrick).toContain(">Jack of hearts</bdi> <bdi class=\"persian\" lang=\"fa\" dir=\"rtl\">سرباز دل</bdi>");
-    expect(currentTrick).toContain(">Ace of hearts</bdi> <bdi class=\"persian\" lang=\"fa\" dir=\"rtl\">آس دل</bdi>");
-    expect(currentTrick).toContain(">Queen of hearts</bdi> <bdi class=\"persian\" lang=\"fa\" dir=\"rtl\">بی‌بی دل</bdi>");
+    const fa = renderFa(state).match(/<section class="current-trick"[\s\S]*?<\/section>/)?.[0] ?? '';
+    for (const [name, translation] of [['10 of hearts', '۱۰ دل'], ['Jack of hearts', 'سرباز دل'],
+      ['Ace of hearts', 'آس دل'], ['Queen of hearts', 'بی‌بی دل']]) {
+      expect(currentTrick).toContain('>' + name + '</bdi>');
+      expect(currentTrick).not.toContain(translation);
+      expect(fa).toContain('>' + translation + '</bdi>');
+      expect(fa).not.toContain(name);
+    }
     expect(html).not.toContain('data-winning');
     expect(html).not.toContain('trick-leader');
     expect(html).not.toContain('Won by');
@@ -529,6 +569,20 @@ describe('graphical table', () => {
     expect(html).toMatch(/data-card-id="spades-14"[^>]*disabled/);
   });
 
+  it('localizes only generated bot names, preserving player names and replacements', () => {
+    const state = playing();
+    state.players[0].name = 'Bot 2';
+    state.players[1] = { ...state.players[1], kind: 'bot', name: 'Bot 2 (2)', replacedPlayerName: 'Ali' };
+    state.game!.turn = 1;
+    const html = renderFa(state);
+    expect(html).toContain('>Bot 2</bdi>');
+    expect(html).not.toContain('Bot 2 (2)');
+    expect(html).toContain('ربات ۲ (۲)');
+    expect(html).toContain('⁨ربات ۲ (۲)⁩ در حال بازی است');
+    expect(html).toContain('جایگزین ⁨Ali⁩');
+    expect(render(state)).toContain('Bot 2 (2)');
+  });
+
   it('does not mark a player as taking a turn after the hand ends', () => {
     const state = playing();
     state.game = { ...state.game!, phase: 'handEnd', handWinner: 0, handPoints: 1 };
@@ -540,10 +594,13 @@ describe('graphical table', () => {
     handEnd.game = { ...handEnd.game!, phase: 'handEnd', handWinner: 1, handPoints: 2 };
     expect(render(handEnd)).toContain('Orange · Points won');
     expect(render(handEnd)).toContain('>2</bdi>');
+    expect(renderFa(handEnd)).toContain('نارنجی · امتیاز کسب‌شده');
+    expect(renderFa(handEnd)).toContain('>۲</bdi>');
 
     const matchEnd = playing();
     matchEnd.game = { ...matchEnd.game!, phase: 'matchEnd', winner: 0 };
     expect(render(matchEnd)).toContain('Blue wins the match');
+    expect(renderFa(matchEnd)).toContain('تیم آبی برندهٔ بازی شد');
   });
 });
 

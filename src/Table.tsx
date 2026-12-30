@@ -4,11 +4,13 @@ import { winningPlay } from '../shared/rules';
 import { Card, cardName, persianCardName } from './Card';
 import { Hand } from './Hand';
 import { useId } from 'react';
-import { Label, Message, AccessibleLabel, LabeledValue, isolate } from './Label';
+import { Label, Message, AccessibleLabel, LabeledValue } from './Label';
 import { PlayerSeat } from './PlayerSeat';
 import { tablePosition } from './table-layout';
 import { TEAM_CLASSES, TEAM_NAMES, teamForSeat } from './teams';
 import { messages } from './messages';
+import { LanguageToggle } from './Language';
+import { useHokmLanguage } from './hokm-language';
 import './trick.css';
 
 const suitSymbols: Record<Suit, string> = {
@@ -26,17 +28,13 @@ export interface TableProps {
   onLeave: () => void;
 }
 
-function seatName(state: RoomView, seat: Seat, fa = false) {
-  const player = state.players.find(player => player.seat === seat);
-  return isolate(player?.name ?? `${fa ? 'صندلی' : 'Seat'} ${seat + 1}`);
-}
-
 function PlayerCards({ plays, state, spatial = false, winner }: {
   plays: PlayedCard[];
   state: RoomView;
   spatial?: boolean;
   winner?: Seat;
 }) {
+  const { playerName, number } = useHokmLanguage();
   if (plays.length === 0) return <p className="table-empty"><span aria-hidden="true">♠</span><Label text="No cards played yet." /><small><Label text="Play moves anticlockwise" /></small></p>;
   return (
     <div className={spatial ? 'trick-cards' : 'played-cards'}>
@@ -51,7 +49,7 @@ function PlayerCards({ plays, state, spatial = false, winner }: {
             data-won={!spatial && play.seat === winner ? 'true' : undefined}
             key={play.card.id}
           >
-            <span className={spatial ? 'sr-only' : 'played-card-player'}>{!spatial && <span className="team-dot" aria-hidden="true" />}{player ? <bdi dir="auto">{player.name}</bdi> : <Label text={`Seat ${play.seat + 1}`} fa={`صندلی ${play.seat + 1}`} />}</span>
+            <span className={spatial ? 'sr-only' : 'played-card-player'}>{!spatial && <span className="team-dot" aria-hidden="true" />}{player ? <bdi dir="auto">{playerName(player)}</bdi> : <Label text={`Seat ${number(play.seat + 1)}`} fa={`صندلی ${number(play.seat + 1)}`} />}</span>
             <Card card={play.card} readonly />
           </div>
         );
@@ -63,6 +61,7 @@ function PlayerCards({ plays, state, spatial = false, winner }: {
 // The public log includes the active plays and the latest completed trick.
 // Leave that last group to the server's lastTrick and the timed reveal.
 function TrickHistory({ state }: { state: RoomView }) {
+  const { seatName, number } = useHokmLanguage();
   const game = state.game;
   if (!game?.lastTrick || !game.trump) return null;
   const earlier = Math.floor(game.playedCards.length / 4) - 1;
@@ -70,18 +69,19 @@ function TrickHistory({ state }: { state: RoomView }) {
 
   return (
     <details className="trick-history">
-      <summary><LabeledValue text="Earlier tricks" value={earlier} /></summary>
+      <summary><LabeledValue text="Earlier tricks" value={number(earlier)} /></summary>
       <ol reversed>
         {Array.from({ length: earlier }, (_, index) => {
-          const number = earlier - index;
-          const plays = game.playedCards.slice(4 * (number - 1), 4 * number);
+          const trick = earlier - index;
+          const plays = game.playedCards.slice(4 * (trick - 1), 4 * trick);
           const winner = winningPlay(plays, game.trump)!.seat;
+          const winnerName = seatName(state, winner);
           return (
-            <li key={number}>
+            <li key={trick}>
               <p>
                 <Label
-                  text={`Trick ${number} · ${seatName(state, winner)} wins`}
-                  fa={`دور ${number} · برنده ${seatName(state, winner, true)}`}
+                  text={`Trick ${number(trick)} · ${winnerName} wins`}
+                  fa={`دور ${number(trick)} · برنده ${winnerName}`}
                 />
               </p>
               <PlayerCards plays={plays} state={state} winner={winner} />
@@ -95,6 +95,7 @@ function TrickHistory({ state }: { state: RoomView }) {
 
 export function Table({ state, pending, disconnected, onCommand, onLeave }: TableProps) {
   const labelId = useId();
+  const { t, seatName, number } = useHokmLanguage();
   const game = state.game;
   if (!game) return null;
 
@@ -107,10 +108,10 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
   const currentPlays = resolvingTrick ? game.lastTrick!.plays : game.trick;
   const leader = game.phase === 'playing' ? winningPlay(game.trick, game.trump) : null;
   const reason = leader?.card.suit === game.trump ? 'Highest trump' : 'Highest in led suit';
-  const trickNumber = game.tricks[0] + game.tricks[1] + (resolvingTrick ? 0 : 1);
+  const trickNumber = number(game.tricks[0] + game.tricks[1] + (resolvingTrick ? 0 : 1));
   const leave = () => {
     const warning = 'A bot will take over your seat. You cannot rejoin this match. Leave room?';
-    if (!activeGame || typeof window === 'undefined' || window.confirm(`${warning}\n\n${messages[warning]}`)) {
+    if (!activeGame || typeof window === 'undefined' || window.confirm(t(warning, messages[warning]))) {
       onLeave();
     }
   };
@@ -119,10 +120,13 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
     <main className="shell shell--table">
       <header className="room-header">
         <div>
-          <p className="eyebrow room-context"><LabeledValue text="Room" value={state.code} /><LabeledValue text="Hand" value={game.handNumber} /></p>
+          <p className="eyebrow room-context"><LabeledValue text="Room" value={state.code} /><LabeledValue text="Hand" value={number(game.handNumber)} /></p>
           <h1><Label text="Hokm table" /></h1>
         </div>
-        <button type="button" className="secondary" onClick={leave} disabled={pending}><Label text="Leave room" /></button>
+        <span className="table-actions">
+          <LanguageToggle className="secondary" />
+          <button type="button" className="secondary" onClick={leave} disabled={pending}><Label text="Leave room" /></button>
+        </span>
       </header>
 
       {state.pausedUntil !== null && (
@@ -136,9 +140,9 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
 
       <section className="scoreboard" aria-labelledby={`${labelId}-status`}>
         <AccessibleLabel id={`${labelId}-status`} en="Game status" fa="وضعیت بازی" />
-        <div className="team-score team--blue"><span><span className="team-dot" aria-hidden="true" /><Label text={`Blue · ${state.selfSeat % 2 === 0 ? 'Your team' : 'Opponents'}`} fa={`آبی · ${state.selfSeat % 2 === 0 ? 'تیم شما' : 'حریفان'}`} /></span><strong>{game.scores[0]} <small><Label text="points" /></small></strong></div>
+        <div className="team-score team--blue"><span><span className="team-dot" aria-hidden="true" /><Label text={`Blue · ${state.selfSeat % 2 === 0 ? 'Your team' : 'Opponents'}`} fa={`آبی · ${state.selfSeat % 2 === 0 ? 'تیم شما' : 'حریفان'}`} /></span><strong>{number(game.scores[0])} <small><Label text="points" /></small></strong></div>
         <div className="trump-status"><Label text="Trump" /><strong className={game.trump ? `suit--${game.trump}` : undefined}>{game.trump ? suitSymbols[game.trump] : '—'}</strong><span><Label text={game.trump ?? 'Not chosen'} /></span></div>
-        <div className="team-score team--orange"><span><span className="team-dot" aria-hidden="true" /><Label text={`Orange · ${state.selfSeat % 2 === 1 ? 'Your team' : 'Opponents'}`} fa={`نارنجی · ${state.selfSeat % 2 === 1 ? 'تیم شما' : 'حریفان'}`} /></span><strong>{game.scores[1]} <small><Label text="points" /></small></strong></div>
+        <div className="team-score team--orange"><span><span className="team-dot" aria-hidden="true" /><Label text={`Orange · ${state.selfSeat % 2 === 1 ? 'Your team' : 'Opponents'}`} fa={`نارنجی · ${state.selfSeat % 2 === 1 ? 'تیم شما' : 'حریفان'}`} /></span><strong>{number(game.scores[1])} <small><Label text="points" /></small></strong></div>
       </section>
 
       <section className="felt-table" aria-labelledby={`${labelId}-players`}>
@@ -157,7 +161,7 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
           <p className="trick-leader">
             <Label
               text={`${seatName(state, leader.seat)} ahead · ${cardName(leader.card)} · ${reason}`}
-              fa={`${seatName(state, leader.seat, true)} پیشتاز است · ${persianCardName(leader.card)} · ${messages[reason]}`}
+              fa={`${seatName(state, leader.seat)} پیشتاز است · ${persianCardName(leader.card)} · ${messages[reason]}`}
             />
           </p>
         ) : resolvingTrick ? (
@@ -168,8 +172,8 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
         {resolvingTrick ? <p className="turn-notice"><Label text="Resolving trick…" /></p> : <p className={`turn-notice${yourTurn ? ' turn-notice--yours' : ''}`}>
           {state.playPaused && !disconnected && state.pausedUntil === null ? <Label text="Card played" />
             : blocked ? <Label text={pending ? 'Sending your move…' : 'Play is paused'} />
-            : game.phase === 'trump' ? (yourTurn ? <Label text="Choose trump from your first five cards" /> : <Label text={`${seatName(state, game.hakem)} is choosing trump`} fa={`${seatName(state, game.hakem, true)} در حال انتخاب حکم است`} />)
-            : game.phase === 'playing' ? (yourTurn ? <Label text="Your turn · Choose a card below" fa="نوبت شماست · یکی از کارت‌های زیر را انتخاب کنید" /> : <Label text={`${seatName(state, game.turn)} is playing`} fa={`${seatName(state, game.turn, true)} در حال بازی است`} />)
+            : game.phase === 'trump' ? (yourTurn ? <Label text="Choose trump from your first five cards" /> : <Label text={`${seatName(state, game.hakem)} is choosing trump`} fa={`${seatName(state, game.hakem)} در حال انتخاب حکم است`} />)
+            : game.phase === 'playing' ? (yourTurn ? <Label text="Your turn · Choose a card below" fa="نوبت شماست · یکی از کارت‌های زیر را انتخاب کنید" /> : <Label text={`${seatName(state, game.turn)} is playing`} fa={`${seatName(state, game.turn)} در حال بازی است`} />)
             : <Label text={game.phase === 'matchEnd' ? 'Match complete' : 'Hand complete'} />}
         </p>}
       </div>
@@ -177,7 +181,7 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
       {game.phase === 'handEnd' && !state.playPaused && (
         <section className="result" role="status">
           <h2><Label text="Hand complete" /></h2>
-          <p><LabeledValue text={`${TEAM_NAMES[game.handWinner ?? 0]} · Points won`} fa={`${messages[TEAM_NAMES[game.handWinner ?? 0]]} · امتیاز کسب‌شده`} value={game.handPoints} /></p>
+          <p><LabeledValue text={`${TEAM_NAMES[game.handWinner ?? 0]} · Points won`} fa={`${messages[TEAM_NAMES[game.handWinner ?? 0]]} · امتیاز کسب‌شده`} value={number(game.handPoints)} /></p>
           {isHost ? <button type="button" disabled={blocked} onClick={() => onCommand({ type: 'next' })}><Label text="Next hand" /></button> : <p><Label text="Waiting for the host." /></p>}
         </section>
       )}
@@ -223,7 +227,7 @@ export function Table({ state, pending, disconnected, onCommand, onLeave }: Tabl
         <h2 id="previous-trick-title"><Label text="Previous trick" /></h2>
         {game.lastTrick && !resolvingTrick ? (
           <>
-            <p className="hint"><Label text={`Won by ${seatName(state, game.lastTrick.winner)}`} fa={`برنده: ${seatName(state, game.lastTrick.winner, true)}`} /></p>
+            <p className="hint"><Label text={`Won by ${seatName(state, game.lastTrick.winner)}`} fa={`برنده: ${seatName(state, game.lastTrick.winner)}`} /></p>
             <details><summary><Label text="View the four cards" /></summary><PlayerCards plays={game.lastTrick.plays} state={state} winner={game.lastTrick.winner} /></details>
           </>
         ) : <p className="hint"><Label text="No previous trick." /></p>}

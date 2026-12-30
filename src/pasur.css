@@ -26,7 +26,7 @@
 }
 .pasur-round b { color: var(--gold); letter-spacing: .08em; }
 
-.pasur-felt { display: grid; gap: clamp(1rem, 3vh, 2rem); }
+.pasur-felt { display: grid; gap: clamp(1rem, 3vh, 2rem); direction: ltr; }
 .pasur-backs { display: flex; justify-content: center; padding-right: 12px; }
 .pasur-backs span {
   width: clamp(30px, 4vw, 42px);
@@ -62,9 +62,10 @@
 .pasur-option { display: grid; gap: .35rem; justify-items: center; }
 .pasur-option > .bilingual { color: #d6e7da; font-size: .75rem; flex-direction: column; gap: 0; }
 .pasur-option[data-selected=true] > .bilingual { color: var(--gold); }
-.pasur-symbols { font-weight: 700; font-variant-numeric: tabular-nums; }
+.pasur-symbols { min-width: 0; max-width: 100%; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pasur-symbols > [aria-hidden] { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: .25em; }
 .pasur-choices { padding-block: .45rem; }
-.pasur-choices button { gap: .8rem; }
+.pasur-choices button { gap: .8rem; max-width: 100%; }
 .pasur-recap { display: grid; gap: .45rem; justify-items: center; }
 .pasur-move {
   display: flex;
@@ -85,7 +86,7 @@
 }
 .pasur-breakdown th { font-weight: 500; }
 .pasur-breakdown tr > * { border-top: 1px solid #f6d18a38; padding: .45rem .2rem; text-align: center; }
-.pasur-breakdown tr > :first-child { text-align: left; }
+.pasur-breakdown tr > :first-child { text-align: start; }
 .pasur-breakdown tfoot, .pasur-breakdown thead { color: var(--gold); font-size: 1.1em; }
 @media (max-width: 550px) {
   .pasur .local-heading button { padding-inline: .6rem; gap: .3rem; }

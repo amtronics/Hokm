@@ -1,0 +1,17 @@
+button[data-language-toggle] {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: .6rem;
+  white-space: nowrap;
+  letter-spacing: normal;
+  text-transform: none;
+}
+button[data-language-toggle]:lang(fa) { font-family: Tahoma, 'Segoe UI', Arial, sans-serif; }
+button[data-language-toggle] .icon { display: none; }
+@media (min-width: 1051px) {
+  .club-tools button[data-language-toggle] .icon { display: block; }
+}
+
+/* Rule numbers follow the selected language just like score and card values. */
+dialog:lang(fa) > ol:not(.club-history) { list-style-type: persian; }

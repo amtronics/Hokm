@@ -308,8 +308,8 @@ test('discovery reports a reconnecting public guest until that guest restores th
     await expect(watcherRow).toBeVisible();
     await joinPublicTable(guest, 'Reconnect Guest', code);
     await expect(watcherRow.getByText('2 / 4', { exact: true })).toBeVisible();
-    const originalGuestSeat = await guest.getByRole('button', { name: /Reconnect Guest\u2069, your seat/ }).locator('.sr-only[id] bdi[lang="en"]').textContent();
-    expect(originalGuestSeat).not.toBeNull();
+    const originalGuestSeat = await guest.getByRole('button', { name: /Reconnect Guest\u2069, your seat/ }).locator('.sr-only[id]').textContent();
+    expect(originalGuestSeat).toMatch(/^Seat [1-4], \u2068Reconnect Guest\u2069, your seat$/);
 
     const credentials = await guest.evaluate(() => sessionStorage.getItem('hokm.credentials'));
     expect(credentials).not.toBeNull();

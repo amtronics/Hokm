@@ -51,7 +51,10 @@ test('a second tab in one browser profile restores the same seat instead of join
   await expect(second.getByRole('heading', { name: /Choose a seat/ })).toBeVisible();
   await expect(second.locator('.lobby-seat').filter({ hasText: 'One browser (you)' })).toHaveCount(1);
   await expect(second.locator('.lobby-seat--empty')).toHaveCount(3);
-  await expect(first.getByRole('heading', { name: /^Seat opened elsewhere(?: |$)/ })).toBeVisible();
+  await expect(first.getByRole('heading', { name: 'Seat opened elsewhere', exact: true })).toBeVisible();
+  await first.getByRole('button', { name: 'فارسی', exact: true }).click();
+  await expect(first.getByRole('heading', { name: 'صندلی در برگهٔ دیگری باز است' })).toBeVisible();
+  await expect(first.getByRole('heading', { name: /Seat opened elsewhere/ })).toHaveCount(0);
  } finally { await context.close(); }
 });
 

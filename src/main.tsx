@@ -5,6 +5,7 @@ import './styles.css';
 import './mobile.css';
 import './casino.css';
 import './local-table.css';
+import './language.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing application root');
