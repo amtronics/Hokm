@@ -221,6 +221,29 @@ describe('useGame entry and discovery lifecycles', () => {
     expect((runtime.current as GameController).error).toBeNull();
   });
 
+  it('explains an expired seat and resumes discovery without sending stale credentials', async () => {
+    sessionStorage.setItem('hokm.credentials', JSON.stringify({ code: 'OLD234', token: 'old-token' }));
+    const table = { code: 'NEW234', hostName: 'Host', occupiedSeats: 1, reconnectingSeats: 0 };
+    socketHarness.setOnEmit((event, _input, ack) => {
+      if (event === 'watchTables') ack?.({ ok: true, tables: [table] });
+    });
+
+    await mountGame();
+    await settle();
+
+    const controller = runtime.current as GameController;
+    expect(controller.error).toBe('Session expired. Please join again.');
+    expect(controller.state).toBeNull();
+    expect(controller.connection).toBe('connected');
+    expect(sessionStorage.getItem('hokm.credentials')).toBeNull();
+    expect(socketHarness.emitted.map(({ event, input }) => ({ event, input }))).toEqual([
+      { event: 'resumeBrowser', input: {} },
+      { event: 'watchTables', input: {} },
+    ]);
+    expect(controller.tables).toEqual([table]);
+    expect(controller.tablesLoading).toBe(false);
+  });
+
   it('prefers the cookie-bound current seat over stale credentials from this tab', async () => {
     sessionStorage.setItem('hokm.credentials', JSON.stringify({ code: 'OLD234', token: 'old-token' }));
     socketHarness.setBrowserReply({ ok: true, credentials: { code: 'ABC234', token: 'current-token' }, state: roomState });
@@ -230,6 +253,7 @@ describe('useGame entry and discovery lifecycles', () => {
 
     expect(socketHarness.emitted.map((message) => message.event)).toEqual(['resumeBrowser']);
     expect((runtime.current as GameController).state?.code).toBe('ABC234');
+    expect((runtime.current as GameController).error).toBeNull();
     expect(sessionStorage.getItem('hokm.credentials')).toBe(JSON.stringify({ code: 'ABC234', token: 'current-token' }));
   });
 
@@ -244,6 +268,7 @@ describe('useGame entry and discovery lifecycles', () => {
     await settle();
 
     expect(socketHarness.emitted.map((message) => message.event)).toEqual(['resumeBrowser', 'resumeBrowser', 'watchTables']);
+    expect((runtime.current as GameController).error).toBeNull();
   });
 
   it('restores the cookie-bound browser session before starting discovery', async () => {

@@ -10,6 +10,18 @@ function table(hand:Card[], trick:PlayedCard[]=[], seat:Seat=3, history:PlayedCa
 }
 const action=(view:BotView)=>chooseBotAction(view);
 describe('Tactical bot choices',()=>{
+ it('saves a vulnerable king in second seat unless this trick can decide the hand',()=>{
+  const view=table([c('hearts',2),c('hearts',13)],[p(0,'hearts',4)],1);
+  expect(action(view)).toEqual({type:'play',cardId:'hearts-2'});
+  view.game.tricks=[6,3];
+  expect(action(view)).toEqual({type:'play',cardId:'hearts-13'});
+  view.game.tricks=[3,6];
+  expect(action(view)).toEqual({type:'play',cardId:'hearts-13'});
+ });
+ it('ruffs an ace economically with no evidence the next opponent can overtrump',()=>{
+  const view=table([c('clubs',3),c('spades',4),c('spades',13)],[p(0,'hearts',14)],1);
+  expect(action(view)).toEqual({type:'play',cardId:'spades-4'});
+ });
  it('wins in fourth seat with the cheapest winning card',()=>{
   expect(action(table([c('hearts',2),c('hearts',11),c('hearts',14)],[p(0,'hearts',10),p(1,'hearts',3),p(2,'hearts',8)]))).toEqual({type:'play',cardId:'hearts-11'});
  });

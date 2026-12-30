@@ -55,6 +55,17 @@ async function playOne(pages:Page[], key?: 'Enter' | 'Space'){
   await pages[owner].keyboard.press('Tab');
   await expect(button).toBeFocused();
   expect(await button.evaluate(el=>getComputedStyle(el).outlineStyle)).toBe('solid');
+  const legal=pages[owner].locator('button[data-card-id]:enabled');
+  if(await legal.count()>1){
+   await pages[owner].keyboard.press('ArrowRight');
+   await expect(legal.nth(1)).toBeFocused();
+   await pages[owner].keyboard.press('ArrowLeft');
+   await expect(button).toBeFocused();
+  }
+  await pages[owner].keyboard.press('End');
+  await expect(legal.last()).toBeFocused();
+  await pages[owner].keyboard.press('Home');
+  await expect(button).toBeFocused();
   await pages[owner].keyboard.press(key);
  } else await button.click();
  await expect(pages[owner].locator('button[data-card-id="'+id+'"]')).toHaveCount(0);
@@ -77,6 +88,18 @@ test('four players can swap partners, deal private hands, reload and play a tric
    expect(await page.locator('button[data-card-id]').evaluateAll(elements=>elements.every(el=>{const r=el.getBoundingClientRect();return r.width>=44&&r.height>=44;}))).toBe(true);
   }
   expect(new Set(hands.flat()).size).toBe(52);
+  const phone=pages[0];
+  for(const width of [320,390,360]){
+   await phone.setViewportSize({width,height:800});
+   const sizes=await phone.locator('button[data-card-id]').evaluateAll(cards=>cards.map(card=>{
+    const {width,height,left,right}=card.getBoundingClientRect();
+    return {width,height,left,right,row:(card as HTMLButtonElement).offsetTop};
+   }));
+   expect(sizes).toHaveLength(13);
+   expect(sizes.every(r=>r.width>=44&&r.height>=44&&r.left>=0&&r.right<=width)).toBe(true);
+   if(width>=360)expect(new Set(sizes.map(card=>card.row)).size).toBe(2);
+   expect(await phone.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  }
   await pages[1].reload();
   await expect(pages[1].getByRole('heading',{name: /^Hokm table/})).toBeVisible();
   await expect(pages[1].locator('button[data-card-id]')).toHaveCount(13);
@@ -94,10 +117,22 @@ test('four players can swap partners, deal private hands, reload and play a tric
   for(let i=0;i<4;i++){
    await playOne(pages,i===0?'Enter':i===1?'Space':undefined);
    if(i===0)expect(await turnOwner(pages)).toBe(-1);
+   if(i===1){
+    await expect(phone.locator('.current-trick [data-winning="true"]')).toHaveCount(1);
+    await expect(phone.locator('.trick-leader [lang="fa"]')).toBeVisible();
+   }
   }
   await expect(pages[0].getByText('Resolving trick…',{exact:true})).toBeVisible();
   await expect(pages[0].locator('.current-trick .card')).toHaveCount(4);
   await expect(pages[0].getByText(/^Won by \u2068Player /)).toBeVisible();
+  await expect(phone.locator('.trick-history')).toHaveCount(0);
+  for(let i=0;i<4;i++)await playOne(pages);
+  await expect(phone.getByText(/^Won by /)).toBeVisible();
+  const history=phone.locator('.trick-history');
+  await history.locator('summary').press('Enter');
+  await expect(history.getByRole('img')).toHaveCount(4);
+  await expect(history.locator('[data-won="true"]')).toBeVisible();
+  expect(await phone.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
  } finally {await Promise.all(contexts.map(c=>c.close()));}
 });

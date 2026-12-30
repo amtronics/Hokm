@@ -1,0 +1,71 @@
+/* An inset outline and a star keep the leader visible even on a crowded trick. */
+.played-card:is([data-winning], [data-won]) .card {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+  box-shadow: 0 0 0 1px #563f12, 0 3px 10px #08231755;
+}
+.played-card:is([data-winning], [data-won]) .card::after {
+  content: '★';
+  position: absolute;
+  top: 0;
+  right: 0;
+  border-radius: 0 7px 0 7px;
+  background: var(--gold);
+  color: #503300;
+  font: 700 .8rem/1.35 system-ui, sans-serif;
+  width: 1.35em;
+}
+
+.trick-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .25rem 1.5rem;
+  text-align: center;
+}
+.trick-status > p:not(.turn-notice) {
+  font-size: .82rem;
+  color: #d9eae2;
+}
+.trick-status > p.trick-leader { color: #fff5d9; }
+
+.trick-history { border-top: 1px solid #ffffff38; padding-inline: .25rem; }
+.trick-history summary {
+  cursor: pointer;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 44px;
+  padding-block: .65rem;
+  color: var(--gold);
+  font-size: .9rem;
+}
+.trick-history ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: .75rem;
+  list-style: none;
+  padding: 0;
+  margin: .25rem 0;
+}
+.trick-history li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: space-between;
+  gap: .5rem;
+  padding: .8rem .5rem;
+  background: #04252291;
+  border-radius: .8rem;
+  font-size: .9rem;
+  text-align: center;
+}
+.trick-history .played-cards { width: 100%; justify-content: center; }
+:is(.previous-trick, .trick-history) .played-card { align-content: end; }
+:is(.previous-trick, .trick-history) .played-card-player bdi { min-width: 0; }
+:is(.previous-trick, .trick-history) .card { height: 88px; }
+
+@media (max-width: 760px) {
+  .trick-status { flex-direction: column; gap: .15rem; }
+  .trick-status > p:not(.turn-notice) { font-size: .75rem; }
+  :is(.previous-trick, .trick-history) .played-cards { gap: .4rem; }
+}

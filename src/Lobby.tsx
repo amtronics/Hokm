@@ -21,9 +21,8 @@ export function Lobby({ state, status, pending, onCommand, onLeave, onCopyCode, 
   const labelId = useId();
   const self = state.players.find((player) => player.id === state.selfId);
   const isHost = state.hostId === state.selfId;
-  const humansReady = state.players.length > 0
-    && state.players.every((player) => player.connected && player.ready)
-    && state.pausedUntil === null;
+  const readyCount = state.players.filter((player) => player.connected && player.ready).length;
+  const humansReady = readyCount > 0 && readyCount === state.players.length && state.pausedUntil === null;
   const canStart = state.players.length === 4 && humansReady;
 
   return (
@@ -51,7 +50,12 @@ export function Lobby({ state, status, pending, onCommand, onLeave, onCopyCode, 
         </div>
         <div className="felt-table lobby-table" aria-labelledby={`${labelId}-seats`}>
           <AccessibleLabel id={`${labelId}-seats`} en="Players and seat selection" fa="بازیکنان و انتخاب صندلی" />
-          <div className="current-trick lobby-center" aria-hidden="true"><strong><Label text="HOKM" /></strong><span><Label text="Four seats. Two teams." /></span></div>
+          <div className="current-trick lobby-center">
+            <strong aria-hidden="true"><Label text="HOKM" /></strong>
+            <span className="ready-count" role="status">
+              <LabeledValue text="Ready" value={`${readyCount} / ${state.players.length}`} />
+            </span>
+          </div>
           {([0, 1, 2, 3] as Seat[]).map((seat) => {
             const player = state.players.find((candidate) => candidate.seat === seat);
             const isSelf = player?.id === state.selfId;
@@ -62,6 +66,7 @@ export function Lobby({ state, status, pending, onCommand, onLeave, onCopyCode, 
                 type="button"
                 className={`player player--${tablePosition(seat, state.selfSeat)} ${TEAM_CLASSES[team]} lobby-seat${isSelf ? ' lobby-seat--self' : ''}${player ? '' : ' lobby-seat--empty'}`}
                 key={seat}
+                data-ready={Boolean(player?.connected && player.ready)}
                 disabled={pending || isSelf}
                 onClick={() => onCommand({ type: 'seat', seat })}
                 aria-labelledby={`${labelId}-seat-${seat}`}
@@ -71,7 +76,10 @@ export function Lobby({ state, status, pending, onCommand, onLeave, onCopyCode, 
                 <span className="player-avatar" aria-hidden="true">{player ? player.name.slice(0, 1).toUpperCase() : seat + 1}</span>
                 {player && <strong><bdi dir="auto">{player.name}</bdi>{isSelf && <> <Label text="(you)" fa="(شما)" /></>}</strong>}
                 {isPartner && <span className="player-team"><Label text="Partner" /></span>}
-                <span className="player-tag"><Label text={player ? (player.connected ? (player.ready ? 'Ready' : 'Not ready') : 'Disconnected') : 'Choose seat'} /></span>
+                <span className="player-tag">
+                  {player?.connected && player.ready && <Icon name="check" />}
+                  <Label text={player ? (player.connected ? (player.ready ? 'Ready' : 'Not ready') : 'Disconnected') : 'Choose seat'} />
+                </span>
               </button>
             );
           })}

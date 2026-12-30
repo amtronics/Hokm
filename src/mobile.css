@@ -1,0 +1,97 @@
+/* Keep controls clear of a phone's cutout and home indicator in either orientation. */
+body {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+           env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+@media (max-width: 960px) {
+  .shell--table {
+    width: calc(100% - 12px);
+    gap: .35rem;
+    padding-block: .35rem .85rem;
+  }
+
+  .shell--table .room-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .4rem;
+  }
+  .shell--table .room-header > div { gap: 0; }
+  .shell--table .room-context { letter-spacing: .04em; }
+  .shell--table .scoreboard > div { padding-block: .3rem; }
+  .shell--table :is(button, summary) { min-height: 44px; min-width: 44px; }
+  .shell--table :is(button, summary):focus-visible { scroll-margin-block: .75rem; }
+
+  .shell--table .hand {
+    container-type: inline-size;
+    padding: .35rem 6px .5rem;
+  }
+  .hand-heading { margin-bottom: .4rem; }
+  .hand-heading .hint { min-width: 0; }
+  .card-grid {
+    --columns: 5;
+    --card-gap: 4px;
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px var(--card-gap);
+  }
+  .card-grid .card {
+    flex: none;
+    /* Leave one pixel for subpixel rounding so the last card stays in its row. */
+    width: calc((100% + var(--card-gap) - 1px) / var(--columns) - var(--card-gap));
+    height: clamp(60px, 17vw, 78px);
+  }
+
+  /* Size to the actual hand after insets and padding. A complete hand needs
+     only two rows at 7 × 44px with six 4px gaps, and one row on wide phones. */
+  @container (min-width: 332px) {
+    .card-grid { --columns: 7; }
+  }
+  @container (min-width: 380px) {
+    .card-grid { --card-gap: 6px; }
+  }
+  @container (min-width: 644px) {
+    .card-grid { --columns: 13; }
+  }
+
+  /* A single large index avoids crowding the central pip on narrow cards. */
+  :is(.card-grid, .trick-cards) .card-corner { position: static; }
+  :is(.card-grid, .trick-cards) .card-corner--bottom,
+  :is(.card-grid, .trick-cards) .card-corner > :last-child { display: none; }
+  :is(.card-grid, .trick-cards) .card-rank { font-size: 1.15rem; }
+  :is(.card-grid, .trick-cards) .card-suit { font-size: 1.45rem; }
+  .card-grid button.card { gap: .1rem; touch-action: manipulation; }
+  .card-grid button.card:focus-visible { outline-offset: -4px; }
+}
+
+@media (max-width: 760px) {
+  .shell--table .felt-table {
+    grid-template-columns: minmax(0, 1fr) clamp(148px, 39vw, 174px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(164px, auto) auto;
+    gap: .25rem;
+    padding-block: .45rem;
+  }
+  .shell--table :is(.player--top, .player--bottom) {
+    gap: .2rem .4rem;
+    min-height: 44px;
+    padding: .25rem .4rem;
+  }
+  .shell--table .player > strong,
+  .shell--table .player-tag,
+  .shell--table .played-card-player bdi {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .shell--table .player-tricks { max-width: 100%; }
+  .shell--table .turn-notice { min-height: 2.9em; display: grid; place-items: center; }
+}
+
+@media (max-width: 520px) {
+  .shell--table .room-header h1 { font-size: 1.2rem; }
+  .shell--table .room-context { gap: .35rem; }
+  .shell--table .player { row-gap: .12rem; }
+  .shell--table .player-tag { padding-inline: .2rem; }
+  .shell--table .trick-cards { grid-template-columns: repeat(3, 49px); }
+  .shell--table .hand-heading .hint { font-size: .75rem; }
+}

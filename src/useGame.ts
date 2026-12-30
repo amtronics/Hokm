@@ -295,7 +295,10 @@ export function useGame(): GameController {
       }
       cookieConfirmationRef.current = false;
       if (!reply.credentials && !reply.state) {
-        if (credentialsRef.current) clearRoom();
+        if (credentialsRef.current) {
+          clearRoom();
+          setError('Session expired. Please join again.');
+        }
         setConnection('connected');
         void refreshTables();
         return;
